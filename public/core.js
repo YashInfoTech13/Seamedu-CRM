@@ -280,20 +280,21 @@
   /* ---------- actions (API) ---------- */
   // ctx: { db, user, now, hash(pw), verify(pw, hash) }
   const actions = {
-    bootstrap({ db, user, now }) {
+    bootstrap({ db, user, now, otpRequired }) {
       const today = todayIST(now);
       const users = db.users.map((u) => ({ id: u.id, name: u.name, role: u.role, active: u.active }));
       const notices = db.notices.filter((n) => !n.roles.length || n.roles.includes(user.role) || isBoss(user))
         .map((n) => Object.assign({}, n, { read: (n.readBy || []).includes(user.id), readBy: isBoss(user) ? (n.readBy || []).length : undefined }));
-      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL) };
+      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
     },
 
-    changePassword({ db, user, hash, verify, checkOtp }, b) {
+    changePassword({ db, user, hash, verify, checkOtp, otpRequired }, b) {
       if (!verify(String(b.old || ''), user.passHash)) fail('Current password is not correct.');
       checkPassword(b.new);
       if (b.new === b.old) fail('New password must be different.');
       // The main admin password can only change with the OTP mailed to the Seamedu owner email
-      if (user.owner && !(checkOtp && checkOtp(user, b.otp))) fail(`Enter the valid OTP sent to ${maskEmail(SEAMEDU_OWNER_EMAIL)}.`, 403);
+      // (OTP is switched off only while the server has no email set up; it turns on by itself once SMTP is added)
+      if (user.owner && otpRequired !== false && !(checkOtp && checkOtp(user, b.otp))) fail(`Enter the valid OTP sent to ${maskEmail(SEAMEDU_OWNER_EMAIL)}.`, 403);
       user.passHash = hash(b.new); user.mustChange = false;
       log(db, user, 'Password changed', user.username);
       return { ok: true };

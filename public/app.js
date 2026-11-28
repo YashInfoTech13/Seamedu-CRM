@@ -102,7 +102,7 @@
   }
 
   function renderPasswordChange(forced, err) {
-    const owner = me().owner;
+    const owner = me().owner && D().otpRequired;
     const html = `<div class="${forced ? 'login-form' : ''}" style="${forced ? 'min-height:100vh' : ''}"><form class="login-card" id="pwForm">
       <h2>${forced ? 'Set your own password 🔒' : 'Change password'}</h2>
       <div class="sub">${forced ? 'For security, choose a new password before you start.' : ''} Use 8+ characters with letters and numbers.</div>

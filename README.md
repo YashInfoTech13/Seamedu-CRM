@@ -63,7 +63,7 @@ Use a Gmail account to send the mails:
 2. Open Google Account → Security → **App passwords** and create one called "Seamedu Hub". Copy the 16-letter password.
 3. Set `SMTP_USER` = that Gmail address, `SMTP_PASS` = the app password, `MAIL_FROM` = the same address.
 
-Without email set up, the main admin cannot change the password and upload emails are not sent (the upload still works and shows "not sent" in the history).
+**Until email is set up**, the main admin logs in with `ADMIN_PASSWORD` and works without OTP, and upload emails are not sent (the upload still works and shows "not sent" in the history). As soon as `SMTP_PASS` is added, OTP protection switches on by itself.
 
 ## Run it on your computer
 ```bash

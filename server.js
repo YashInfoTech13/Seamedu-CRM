@@ -21,6 +21,8 @@ const IDLE_MINUTES = Number(process.env.SESSION_IDLE_MINUTES || 120);
 // The main admin's OTP always goes to this address. It is fixed in code on purpose.
 const OWNER_EMAIL = Core.SEAMEDU_OWNER_EMAIL;
 const MAIL = mailer.config();
+// OTP for the main admin is enforced as soon as email (SMTP) is set up. Until then the main admin works without OTP.
+const OTP_ON = mailer.isConfigured(MAIL);
 const APP_URL = process.env.APP_URL || '';
 
 /* ---------- secure background database (Neon PostgreSQL or local folder) ---------- */
@@ -47,6 +49,8 @@ if (db) {
   console.log(`\n  First run: Seamedu main admin created → username "${user}". Log in with ADMIN_PASSWORD${pass ? '' : ' (local default: Seamedu@Setup1)'}, then set a new password with the OTP sent to ${Core.maskEmail(OWNER_EMAIL)}.\n`);
 }
 db.sessions = db.sessions || {};
+const ownerU = db.users.find((u) => u.owner);
+if (!OTP_ON && ownerU && ownerU.mustChange) { ownerU.mustChange = false; console.log('  [seamedu] Email not set up yet: main admin can log in with ADMIN_PASSWORD and work without OTP. OTP turns on automatically once SMTP_PASS is added.'); }
 console.log(`  [seamedu] data stored in: ${store.where}${process.env.SEAMEDU_DB_KEY ? ' (encrypted)' : ''}`);
 }
 const save = () => store.save(db);
@@ -262,7 +266,7 @@ app.get('/api/upload/:id', async (req, res) => {
 app.post('/api/:action', apiLimiter, csrf, (req, res) => {
   const user = auth(req, res); if (!user) return;
   try {
-    const out = Core.run(req.params.action, { db, user, hash, verify, checkOtp: checkOwnerOtp }, req.body);
+    const out = Core.run(req.params.action, { db, user, hash, verify, checkOtp: checkOwnerOtp, otpRequired: OTP_ON }, req.body);
     if (!['bootstrap', 'listUsers', 'audit', 'report', 'leaderboard', 'listUploads'].includes(req.params.action)) save();
     // Password changed → log out that person's other devices
     if (req.params.action === 'changePassword') {
