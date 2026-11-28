@@ -1,4 +1,4 @@
-/* Seamedu Admission Calling Hub — front-end (vanilla JS, no build step) */
+/* Seamedu Admission Calling Hub — front-end (vanilla JS, no build step) · Seamedu, Pune */
 (function () {
   'use strict';
   const Core = window.Core;
@@ -13,7 +13,7 @@
     if (window.DemoAPI) return window.DemoAPI.call(action, body);
     let r;
     try {
-      r = await fetch('/api/' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'SAH' }, body: JSON.stringify(body || {}) });
+      r = await fetch('/api/' + action.replace(/[^\w\/-]/g, ''), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Seamedu' }, body: JSON.stringify(body || {}) });
     } catch (e) { throw new Error('Cannot reach the server. Check your internet.'); }
     const j = await r.json().catch(() => ({ error: 'Unexpected server reply.' }));
     if (!r.ok) {
@@ -73,15 +73,15 @@
           <p>Telecallers and counsellors work on the same lead — no more two sheets. Targets, TAT and follow-ups update by themselves.</p>
           <div class="flow"><span><b>1</b>Call & log</span><span><b>2</b>Hand over</span><span><b>3</b>3 follow-ups</span><span><b>4</b>Admission</span></div>
         </div>
-        <small style="color:#888;position:relative;z-index:1">Admission Calling Hub · Secure staff login · Powered by <b style="color:#ddd">Yash InfoTech</b></small>
+        <small style="color:#888;position:relative;z-index:1">Seamedu Admission Calling Hub · Secure staff login · Powered by <b style="color:#ddd">Yash InfoTech</b></small>
       </div>
       <div class="login-form"><form class="login-card" id="loginForm" autocomplete="on">
-        <h2>Welcome back 👋</h2><div class="sub">Log in with the account your admin created for you.</div>
+        <h2>Welcome to Seamedu 👋</h2><div class="sub">Log in with the account your Seamedu admin created for you.</div>
         ${error ? `<div class="err">${esc(error)}</div>` : ''}
         <label class="f"><span>Username</span><input class="in" name="username" autocomplete="username" required autofocus></label>
         <label class="f"><span>Password</span><input class="in" type="password" name="password" autocomplete="current-password" required></label>
         <button class="btn btn-red btn-block" type="submit">Log in →</button>
-        <p class="muted" style="font-size:12.5px;margin-top:14px">Forgot password? Ask your Admission Manager or Super Admin to reset it.</p>
+        <p class="muted" style="font-size:12.5px;margin-top:14px">Forgot password? Ask the Seamedu Super Admin to reset it. <a href="#" data-act="owner-reset">Main admin? Reset with OTP</a></p>
         ${demo ? `<div class="demo-box"><b>Demo accounts</b> (password <code>Demo@1234</code>) — tap to fill:<br>${demo.map((a) => `<button type="button" data-act="demo-fill" data-u="${esc(a.u)}">${esc(a.label)}</button>`).join('')}</div>` : ''}
       </form></div></div>`;
     fixLogos();
@@ -102,10 +102,13 @@
   }
 
   function renderPasswordChange(forced, err) {
+    const owner = me().owner;
     const html = `<div class="${forced ? 'login-form' : ''}" style="${forced ? 'min-height:100vh' : ''}"><form class="login-card" id="pwForm">
       <h2>${forced ? 'Set your own password 🔒' : 'Change password'}</h2>
       <div class="sub">${forced ? 'For security, choose a new password before you start.' : ''} Use 8+ characters with letters and numbers.</div>
       ${err ? `<div class="err">${esc(err)}</div>` : ''}
+      ${owner ? `<div class="sec" style="margin-bottom:12px"><b>🛡️ Main admin account</b><br><span class="muted" style="font-size:12.5px">The password can only change with the OTP sent to <b>${esc(D().ownerEmailHint)}</b>.</span>
+        <div style="display:flex;gap:8px;margin-top:8px"><input class="in" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit OTP" required style="margin:0"><button type="button" class="btn btn-dark" data-act="send-otp">Send OTP</button></div></div>` : ''}
       <label class="f"><span>Current password</span><input class="in" type="password" name="old" autocomplete="current-password" required></label>
       <label class="f"><span>New password</span><input class="in" type="password" name="new" autocomplete="new-password" required minlength="8"></label>
       <label class="f"><span>Repeat new password</span><input class="in" type="password" name="new2" autocomplete="new-password" required></label>
@@ -116,8 +119,25 @@
     document.getElementById('pwForm').addEventListener('submit', async (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
       if (fd.get('new') !== fd.get('new2')) return renderPasswordChange(forced, 'The two new passwords do not match.');
-      try { await api('changePassword', { old: fd.get('old'), new: fd.get('new') }); closeOverlay(); toast('Password updated ✓'); await boot(); }
+      try { await api('changePassword', { old: fd.get('old'), new: fd.get('new'), otp: fd.get('otp') || undefined }); closeOverlay(); toast('Password updated ✓'); await boot(); }
       catch (er) { renderPasswordChange(forced, er.message); }
+    });
+  }
+
+  /* Main admin forgot password → OTP to the Seamedu owner email */
+  function ownerResetModal(msg, err) {
+    modal(`<h2>🛡️ Reset main admin password</h2><p class="muted">An OTP is sent only to the Seamedu owner email. Without it the main admin password cannot change.</p>
+      ${msg ? `<div class="sec" style="margin-bottom:10px">${esc(msg)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}
+      <form id="orForm"><label class="f"><span>Main admin username</span><input class="in" name="username" required autocomplete="username"></label>
+      <button type="button" class="btn btn-dark" data-act="owner-send">Send OTP</button>
+      <label class="f" style="margin-top:12px"><span>OTP</span><input class="in" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+      <label class="f"><span>New password</span><input class="in" type="password" name="new" autocomplete="new-password" minlength="8"></label>
+      <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn btn-ghost" data-act="close">Cancel</button><button class="btn btn-red">Reset password</button></div></form>`);
+    const f = document.getElementById('orForm');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api('owner-reset/confirm', { username: f.username.value, otp: f.otp.value, new: f.new.value }); closeOverlay(); renderLogin(); toast('Main admin password reset ✓ Please log in.'); }
+      catch (x) { toast(x.message, true); }
     });
   }
 
@@ -132,7 +152,7 @@
     if (isBoss()) items.push(['perf', '📊', 'Performance']);
     items.push(['champs', '🏆', 'Champions']);
     items.push(['notices', '📣', 'Notices', unread]);
-    if (isBoss()) items.push(['team', '👥', 'Team & Access']);
+    if (r === 'admin') items.push(['team', '👥', 'Team & Access']);
     if (r === 'admin') items.push(['settings', '⚙️', 'Settings']);
     return items;
   }
@@ -140,7 +160,7 @@
     const m = me();
     app.innerHTML = `<div class="shell">
       <aside class="side">
-        <div class="brand">${logoHTML(true)}<small>Admission Calling Hub</small><small class="pwr">Powered by Yash InfoTech</small></div>
+        <div class="brand">${logoHTML(true)}<small>Seamedu Admission Calling Hub</small><small class="pwr">Powered by Yash InfoTech</small></div>
         <nav class="nav">${navItems().map(([k, ic, lb, b]) => `<a data-act="nav" data-v="${k}" class="${S.view === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}${b ? `<span class="badge">${b}</span>` : ''}</a>`).join('')}</nav>
         <div class="me"><div class="avatar">${esc(initials(m.name))}</div><div><b>${esc(m.name)}</b><small>${esc(D().roles[m.role].label)}</small></div>
           <button title="Log out" data-act="logout">⎋</button></div>
@@ -272,7 +292,7 @@
   function filtered() {
     const f = S.f, q = f.q.toLowerCase(), today = D().today, w = Core.weekRange(today);
     return leads().filter((l) => {
-      if (q && !(`${l.id} ${l.studentName} ${l.phone} ${uname(l.telecallerId)} ${uname(l.counsellorId)} ${l.area}`.toLowerCase().includes(q))) return false;
+      if (q && !(`${l.id} ${l.studentName} ${l.phone} ${uname(l.telecallerId)} ${uname(l.counsellorId)} ${l.area} ${l.source || ''}`.toLowerCase().includes(q))) return false;
       if (f.temp && l.temp !== f.temp) return false;
       if (f.call && l.callStatus !== f.call) return false;
       if (f.tat && l.cTat !== f.tat && l.tcSla !== f.tat) return false;
@@ -290,9 +310,9 @@
     const opt = (arr, cur, all) => `<option value="">${all}</option>` + arr.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const canAdd = r === 'telecaller' || isBoss();
     return setTop(r === 'telecaller' || r === 'counsellor' ? 'My Leads' : 'All Leads',
-      `${canAdd ? '<button class="btn btn-red" data-act="new">＋ New lead</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button>' : ''}<button class="btn btn-ghost" data-act="export">⬇ Excel</button>`) +
+      `${canAdd ? '<button class="btn btn-red" data-act="new">＋ New lead</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button>' : ''}${isBoss() ? '<button class="btn btn-ghost" data-act="uploads">🗂 Upload history</button>' : ''}<button class="btn btn-ghost" data-act="export">⬇ Excel</button>`) +
       `<div class="filters">
-        <input class="in search" placeholder="🔍 Search name, number, ID, person…" data-f="q" value="${esc(S.f.q)}">
+        <input class="in search" placeholder="🔍 Search name, number, ID, person, source…" data-f="q" value="${esc(S.f.q)}">
         <select class="in" data-f="range"><option value="all" ${S.f.range === 'all' ? 'selected' : ''}>All dates</option><option value="today" ${S.f.range === 'today' ? 'selected' : ''}>Today</option><option value="week" ${S.f.range === 'week' ? 'selected' : ''}>This week</option></select>
         <select class="in" data-f="temp">${opt(S2.temps, S.f.temp, 'All temperatures')}</select>
         <select class="in" data-f="call">${opt(S2.callStatuses, S.f.call, 'All call status')}</select>
@@ -301,11 +321,11 @@
         ${Object.values(S.f).some((v) => v && v !== 'all') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
       </div>
       <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}</div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
-      ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Source</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
+      ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td><td>${l.source ? `<span class="pill">${esc(l.source)}</span>` : '—'}</td>
         <td>${l.counsellorId ? esc(uname(l.counsellorId)) : '<span class="pill pending">Not assigned</span>'}</td>
         <td>${l.nextDue ? `<span class="pill ${l.nextDue.state === 'overdue' ? 'late' : l.nextDue.state === 'today' ? 'dark' : ''}">FU${l.next + 1} · ${fmt(l.nextDue.tgt)}</span>` : l.completedOn ? '<span class="pill ok">Completed</span>' : '—'}</td>
-        <td>${tatPill(l.tcSla)}</td><td>${l.counsellorId ? tatPill(l.cTat) + (l.delay ? ` <small class="muted">+${l.delay}d</small>` : '') : '—'}</td><td>${esc(l.leadStatus || '')}</td></tr>`).join('') || '<tr><td colspan="13"><div class="empty"><span class="big">🗂️</span>No leads match. Try clearing filters.</div></td></tr>'}
+        <td>${tatPill(l.tcSla)}</td><td>${l.counsellorId ? tatPill(l.cTat) + (l.delay ? ` <small class="muted">+${l.delay}d</small>` : '') : '—'}</td><td>${esc(l.leadStatus || '')}</td></tr>`).join('') || '<tr><td colspan="14"><div class="empty"><span class="big">🗂️</span>No leads match. Try clearing filters.</div></td></tr>'}
       </tbody></table></div>${list.length > 500 ? '<p class="muted">Showing first 500 — use search or filters to narrow down.</p>' : ''}`;
   }
 
@@ -338,7 +358,8 @@
           </div>
           <label class="f"><span>Call status</span>${chips('callStatus', S2.callStatuses, raw.callStatus, tcEdit)}</label>
           <label class="f"><span>Lead temperature</span>${chips('temp', S2.temps, raw.temp, tcEdit, true)}</label>
-          <label class="f"><span>Telecaller remark</span><input class="in" data-k="tcRemark" value="${esc(raw.tcRemark)}" ${dis(tcEdit)} placeholder="e.g. wants hostel info, call after 6 pm"></label>
+          <div class="two"><label class="f"><span>Telecaller remark</span><input class="in" data-k="tcRemark" value="${esc(raw.tcRemark)}" ${dis(tcEdit)} placeholder="e.g. wants hostel info, call after 6 pm"></label>
+          <label class="f"><span>Source code</span><input class="in" data-k="source" value="${esc(raw.source)}" ${dis(tcEdit)} maxlength="40" placeholder="e.g. FB-NOV-26, Website, Walk-in"></label></div>
           <label class="f" style="margin-bottom:0"><span>Hand over to counsellor ${raw.assignedOn ? '· since ' + fmt(raw.assignedOn) : ''}</span>
             <select class="in" data-k="counsellorId" ${dis(tcEdit)}><option value="">— Not yet —</option>${couns.map((u) => `<option value="${u.id}" ${u.id === raw.counsellorId ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
           ${id ? `<div class="muted" style="margin-top:8px;font-size:12.5px">Telecaller TAT: <b>${l.tcTat == null ? '—' : l.tcTat + ' day(s)'}</b> · SLA ${tatPill(l.tcSla)} (target ≤ ${S2.targets.telecallerTat} days)</div>` : ''}
@@ -469,11 +490,11 @@
     return setTop('Team & Access', `<button class="btn btn-red" data-act="new-user">＋ Create account</button>`) +
       `<div class="card" style="margin-bottom:16px"><h3>🌳 Who can do what</h3><div id="tree" class="tree"></div>
         <div class="grid g4" style="margin-top:12px;font-size:13px">
-          <div><b>Super Admin</b><br><span class="muted">Everything: all accounts, settings, targets, lists, backup, audit log.</span></div>
-          <div><b>Admission Manager</b><br><span class="muted">Creates telecaller & counsellor logins, sees all leads, reassigns, pushes notices, reports.</span></div>
+          <div><b>Super Admin</b><br><span class="muted">The only role that creates accounts. Settings, targets, lists, backup, audit log. The main admin's password changes only with the Seamedu OTP.</span></div>
+          <div><b>Admission Manager</b><br><span class="muted">Sees all leads, reassigns, pushes notices, reports, upload history. Cannot create accounts.</span></div>
           <div><b>Telecaller</b><br><span class="muted">Logs own calls, sets Hot/Warm/Cold, hands leads to a counsellor.</span></div>
           <div><b>Counsellor</b><br><span class="muted">Sees only leads given to them; does 3 follow-ups and closes the lead.</span></div></div></div>
-      <div class="card"><h3>All accounts <span class="sp"></span><small class="muted">You can create: ${can.map((r) => esc(D().roles[r].label)).join(', ')}</small></h3><div id="userTbl" class="empty">Loading…</div></div>`;
+      <div class="card"><h3>All accounts <span class="sp"></span><small class="muted">You can create: ${can.filter((r) => r !== 'admin' || me().owner).map((r) => esc(D().roles[r].label)).join(', ')}</small></h3><div id="userTbl" class="empty">Loading…</div></div>`;
   }
   async function loadTeam() {
     let users; try { users = await api('listUsers'); } catch (e) { return; }
@@ -483,14 +504,14 @@
     document.getElementById('tree').innerHTML = lvl(['admin'], 'Super Admin') + lvl(['manager'], 'Admission Managers') + lvl(['telecaller', 'counsellor'], 'Telecallers · Counsellors');
     document.getElementById('userTbl').className = '';
     document.getElementById('userTbl').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Mobile</th><th>Status</th><th>Created by</th><th>Last login</th><th></th></tr></thead><tbody>
-      ${users.map((u) => { const mine = me().role === 'admin' || can.includes(u.role); return `<tr><td><b>${esc(u.name)}</b>${u.mustChange ? ' <span class="pill pending">first login pending</span>' : ''}</td><td>${esc(u.username)}</td><td><span class="pill ${u.role === 'admin' ? 'hot' : u.role === 'manager' ? 'dark' : ''}">${esc(D().roles[u.role].label)}</span></td><td>${esc(u.phone || '—')}</td>
+      ${users.map((u) => { const mine = me().role === 'admin' && !u.owner && (u.role !== 'admin' || me().owner); return `<tr><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill hot">🛡️ Main admin</span>' : ''}${u.mustChange ? ' <span class="pill pending">first login pending</span>' : ''}${u.locked ? ' <span class="pill late">🔒 locked</span>' : ''}</td><td>${esc(u.username)}</td><td><span class="pill ${u.role === 'admin' ? 'hot' : u.role === 'manager' ? 'dark' : ''}">${esc(D().roles[u.role].label)}</span></td><td>${esc(u.phone || '—')}</td>
         <td>${u.active ? '<span class="pill ok">Active</span>' : '<span class="pill late">Inactive</span>'}</td><td>${esc(u.createdBy)}</td><td>${u.lastLogin ? fmtDT(u.lastLogin) : '—'}</td>
-        <td>${mine && u.id !== me().id ? `<button class="btn btn-ghost btn-sm" data-act="reset-pw" data-id="${u.id}">🔑 Reset</button> <button class="btn btn-ghost btn-sm" data-act="toggle-user" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>` : u.id === me().id ? '<button class="btn btn-ghost btn-sm" data-act="pw">Change my password</button>' : ''}</td></tr>`; }).join('')}
+        <td>${mine && u.id !== me().id ? `${u.locked ? `<button class="btn btn-ghost btn-sm" data-act="unlock-user" data-id="${u.id}">🔓 Unlock</button> ` : ''}<button class="btn btn-ghost btn-sm" data-act="reset-pw" data-id="${u.id}">🔑 Reset</button> <button class="btn btn-ghost btn-sm" data-act="toggle-user" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>` : u.id === me().id ? '<button class="btn btn-ghost btn-sm" data-act="pw">Change my password</button>' : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`;
   }
   const genPw = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, (x) => c[x % c.length]).join('').slice(0, 8) + '@' + (a[0] % 90 + 10); };
   function newUserModal() {
-    const can = D().roles[me().role].canCreate, pw = genPw();
+    const can = D().roles[me().role].canCreate.filter((r) => r !== 'admin' || me().owner), pw = genPw();
     modal(`<h2>＋ Create account</h2><p class="muted">Share the username and temporary password with the person. They must set their own password at first login.</p>
       <form id="uForm"><div class="two"><label class="f"><span>Full name</span><input class="in" name="name" required maxlength="60"></label>
       <label class="f"><span>Role</span><select class="in" name="role">${can.map((r) => `<option value="${r}" ${r === 'telecaller' ? 'selected' : ''}>${esc(D().roles[r].label)}</option>`).join('')}</select></label>
@@ -508,7 +529,7 @@
     });
   }
   function credModal(name, username, pw) {
-    const text = `Hi ${name}, your Admission Calling Hub login:\nLink: ${location.origin}${location.pathname}\nUsername: ${username}\nTemporary password: ${pw}\nPlease change it at first login.`;
+    const text = `Hi ${name}, your Seamedu Admission Calling Hub login:\nLink: ${location.origin}${location.pathname}\nUsername: ${username}\nTemporary password: ${pw}\nPlease change it at first login.`;
     modal(`<h2>✅ Account ready</h2><p>Send these details to <b>${esc(name)}</b>:</p><pre style="background:var(--bg);padding:14px;border-radius:12px;white-space:pre-wrap">${esc(text)}</pre>
       <div style="display:flex;gap:10px;justify-content:flex-end"><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">💬 Send on WhatsApp</a><button class="btn btn-dark" data-act="copy" data-text="${esc(text)}">Copy</button><button class="btn btn-red" data-act="close">Done</button></div>`);
   }
@@ -523,7 +544,7 @@
         ${num('dailyCalls', 'Calls per telecaller / day')}${num('dailyConnected', 'Connected calls / day')}${num('dailyHot', 'Hot leads / day')}${num('workDays', 'Working days / week')}
         ${num('telecallerTat', 'Telecaller hand-over TAT (days)')}${num('counsellorTat', 'Counsellor TAT deadline (days)')}</div>
         <label class="f"><span>Follow-up targets (days after hand-over)</span><div class="three">${s.followups.map((v, i) => `<input class="in" type="number" min="0" data-fuo="${i}" value="${v}" title="Follow-up ${i + 1}">`).join('')}</div></label>
-        <div class="two"><label class="f"><span>Organisation name</span><input class="in" data-o="orgName" value="${esc(s.orgName)}"></label><label class="f"><span>Logo URL (https, white version)</span><input class="in" data-o="logoUrl" value="${esc(s.logoUrl)}"></label></div>
+        <div class="two"><label class="f"><span>Organisation name (Seamedu)</span><input class="in" data-o="orgName" value="${esc(s.orgName)}"></label><label class="f"><span>Logo URL (https, white version)</span><input class="in" data-o="logoUrl" value="${esc(s.logoUrl)}"></label></div>
         ${window.DemoAPI ? '' : '<a class="btn btn-ghost" href="/api/backup">⬇ Download full backup (JSON)</a>'}
         <button class="btn btn-ghost" data-act="pw">🔒 Change my password</button></div>
       <div class="card"><h3>📝 Drop-down lists <small class="muted">(one per line)</small></h3><div class="two">${ta('callStatuses', 'Call status')}${ta('temps', 'Lead temperature')}${ta('areas', 'Area of interest / course')}${ta('meetingStatuses', 'Meeting status (FU 2)')}</div>${ta('leadStatuses', 'Counsellor lead status')}</div></div>
@@ -546,11 +567,14 @@
   /* ---------------- EXCEL import / export ---------------- */
   function masterRows(list) {
     const H = ['Lead ID', 'Lead Date', 'Telecaller Name', 'Student Name', 'Contact Number', 'Call Status', 'Area of Interest', 'Lead Temperature', 'Assigned To (Counsellor)', 'Hand-over / Received Date', 'Telecaller TAT (Days)', 'Telecaller SLA',
-      'FU1 Tgt', 'FU1 Act', 'FU1 Remark', 'FU2 Tgt', 'FU2 Act', 'Meeting Status', 'FU2 Remark', 'FU3 Tgt', 'FU3 Act', 'FU3 Remark', 'Lead Status', 'Counsellor Remark', 'TAT Deadline', 'Completion Date', 'TAT Status', 'Delay Days', 'Telecaller Remark'];
+      'FU1 Tgt', 'FU1 Act', 'FU1 Remark', 'FU2 Tgt', 'FU2 Act', 'Meeting Status', 'FU2 Remark', 'FU3 Tgt', 'FU3 Act', 'FU3 Remark', 'Lead Status', 'Counsellor Remark', 'TAT Deadline', 'Completion Date', 'TAT Status', 'Delay Days', 'Telecaller Remark', 'Source Code'];
     return [H].concat(list.map((l) => [l.id, l.date, uname(l.telecallerId), l.studentName, l.phone, l.callStatus, l.area, l.temp, uname(l.counsellorId), l.assignedOn, l.tcTat == null ? '' : l.tcTat, l.tcSla,
-      l.fu[0].tgt, l.fu[0].act, l.fu[0].remark, l.fu[1].tgt, l.fu[1].act, l.fu[1].meeting, l.fu[1].remark, l.fu[2].tgt, l.fu[2].act, l.fu[2].remark, l.leadStatus, l.remark, l.tatDeadline, l.completedOn, l.cTat, l.delay, l.tcRemark]));
+      l.fu[0].tgt, l.fu[0].act, l.fu[0].remark, l.fu[1].tgt, l.fu[1].act, l.fu[1].meeting, l.fu[1].remark, l.fu[2].tgt, l.fu[2].act, l.fu[2].remark, l.leadStatus, l.remark, l.tatDeadline, l.completedOn, l.cTat, l.delay, l.tcRemark, l.source || '']));
   }
+  // Stops "formula injection": a cell typed as =HYPERLINK(...) is saved as plain text
+  const safeCell = (c) => (typeof c === 'string' && /^[=+\-@\t\r]/.test(c) ? "'" + c : c);
   function download(name, rowsBySheet) {
+    rowsBySheet = Object.fromEntries(Object.entries(rowsBySheet).map(([n, rows]) => [n, rows.map((r) => r.map(safeCell))]));
     if (window.XLSX) {
       const wb = XLSX.utils.book_new();
       Object.entries(rowsBySheet).forEach(([n, rows]) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = rows[0].map((h) => ({ wch: Math.max(10, String(h).length + 2) })); XLSX.utils.book_append_sheet(wb, ws, n.slice(0, 31)); });
@@ -567,11 +591,11 @@
       .concat(list.map((l) => [l.id, l.date, uname(l.telecallerId), l.studentName, l.phone, l.callStatus, l.area, l.temp, uname(l.counsellorId), l.assignedOn, l.tcTat == null ? '' : l.tcTat, l.tcSla]));
     const coun = [['Lead ID', 'Counsellor Name', 'Student Name', 'Contact Number', 'Lead Received Date', 'FU1 Tgt', 'FU1 Act', 'FU1 Remark', 'FU2 Tgt', 'FU2 Act', 'Meeting Status', 'FU2 Remark', 'FU3 Tgt', 'FU3 Act', 'FU3 Remark', 'Lead Status', 'Remark', 'TAT Deadline', 'Completion Date', 'TAT Status', 'Delay Days']]
       .concat(list.filter((l) => l.counsellorId).map((l) => [l.id, uname(l.counsellorId), l.studentName, l.phone, l.assignedOn, l.fu[0].tgt, l.fu[0].act, l.fu[0].remark, l.fu[1].tgt, l.fu[1].act, l.fu[1].meeting, l.fu[1].remark, l.fu[2].tgt, l.fu[2].act, l.fu[2].remark, l.leadStatus, l.remark, l.tatDeadline, l.completedOn, l.cTat, l.delay]));
-    download('Calling_Hub_Leads_' + D().today, { 'Master (Synced)': masterRows(list), 'Telecaller Tracker': tele, 'Counsellor Tracker': coun });
+    download('Seamedu_Calling_Hub_Leads_' + D().today, { 'Master (Synced)': masterRows(list), 'Telecaller Tracker': tele, 'Counsellor Tracker': coun });
   }
   function exportPerf() {
     const r = S.lastReport; if (!r) return;
-    download(`Weekly_Summary_${r.from}_to_${r.to}`, {
+    download(`Seamedu_Weekly_Summary_${r.from}_to_${r.to}`, {
       'Telecaller Summary': [['Telecaller', 'Leads Plan', 'Leads Act', '% Ach', 'Hot Plan', 'Hot Act', 'Connected Plan', 'Connected Act', 'TAT Plan', 'TAT Act', 'On-Time', 'Late', 'Compliance %', 'Handed Over']]
         .concat(r.tele.map((x) => [x.name, x.leadsPlan, x.leads, pct(x.leads, x.leadsPlan) + '%', x.hotPlan, x.hot, x.connPlan, x.conn, x.tatPlan, x.tat, x.onTime, x.late, Math.round(x.compliance * 100) + '%', x.handed])),
       'Counsellor Summary': [['Counsellor', 'Received', 'FU Done', 'FU Overdue', 'Meetings', 'Admissions', 'On Time', 'Late', 'Overdue', 'Pending', 'Delay Days']]
@@ -581,11 +605,13 @@
   }
   function importModal() {
     modal(`<h2>⬆ Upload leads from Excel</h2>
-      <p class="muted">Use your existing <b>Telecaller Tracker</b> sheet or the template. Columns read: Date, Telecaller Name, Student Name, Contact Number, Call Status, Area of Interest, Lead Status (Hot/Warm/Cold), Assigned To, Remark. Duplicate numbers are skipped.</p>
-      <input type="file" id="impFile" accept=".xlsx,.xls,.csv" class="in" style="margin:10px 0 16px">
+      <p class="muted">Use your existing <b>Telecaller Tracker</b> sheet or the Seamedu template. Columns read: Date, Telecaller Name, Student Name, Contact Number, Call Status, Area of Interest, Lead Status (Hot/Warm/Cold), Assigned To, Remark, Source Code. Duplicate numbers are skipped.</p>
+      <label class="f"><span>Source Code Name <b style="color:var(--red)">*</b></span><input class="in" id="impSource" maxlength="40" placeholder="e.g. FB-NOV-26, Website, Education-Fair-Pune" required></label>
+      <label class="f"><span>Excel sheet (.xlsx, .xls or .csv, up to 10 MB)</span><input type="file" id="impFile" accept=".xlsx,.xls,.csv" class="in" style="margin:0 0 6px"></label>
+      <p class="muted" style="font-size:12.5px">📧 The Seamedu main admin gets an email with the sheet attached after every upload.</p>
       <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn btn-ghost" data-act="template">⬇ Template</button><button class="btn btn-ghost" data-act="close">Cancel</button><button class="btn btn-red" data-act="do-import">Upload</button></div><div id="impOut"></div>`);
   }
-  const ALIASES = { date: ['date', 'lead date', 'lead received date & time', 'lead received date'], telecaller: ['telecaller name', 'telecaller'], studentName: ['student name', 'student', 'name'], phone: ['contact number', 'contact', 'phone', 'mobile', 'mobile number'], callStatus: ['call status'], area: ['area of interest', 'interest', 'course'], temp: ['lead status', 'lead temperature', 'temperature', 'temp'], counsellor: ['assigned to', 'counsellor', 'counsellor name', 'assigned to (counsellor)'], remark: ['remark', 'remarks', 'telecaller remark'] };
+  const ALIASES = { source: ['source code', 'source code name', 'source', 'lead source', 'campaign'], date: ['date', 'lead date', 'lead received date & time', 'lead received date'], telecaller: ['telecaller name', 'telecaller'], studentName: ['student name', 'student', 'name'], phone: ['contact number', 'contact', 'phone', 'mobile', 'mobile number'], callStatus: ['call status'], area: ['area of interest', 'interest', 'course'], temp: ['lead status', 'lead temperature', 'temperature', 'temp'], counsellor: ['assigned to', 'counsellor', 'counsellor name', 'assigned to (counsellor)'], remark: ['remark', 'remarks', 'telecaller remark'] };
   function parseCSV(text) {
     const rows = []; let row = [], cur = '', q = false;
     for (let i = 0; i < text.length; i++) { const c = text[i];
@@ -595,7 +621,10 @@
   }
   async function doImport() {
     const file = document.getElementById('impFile').files[0]; const out = document.getElementById('impOut');
+    const source = document.getElementById('impSource').value.trim();
+    if (!Core.cleanSource(source)) return toast('Enter the Source Code Name (2–40 letters/numbers)', true);
     if (!file) return toast('Choose a file first', true);
+    if (file.size > 10 * 1024 * 1024) return toast('The file must be smaller than 10 MB', true);
     let aoa;
     try {
       if (/\.csv$/i.test(file.name)) aoa = parseCSV(await file.text());
@@ -611,14 +640,25 @@
     const head = aoa[hi].map((c) => String(c).trim().toLowerCase()), col = {};
     Object.entries(ALIASES).forEach(([k, names]) => { const i = head.findIndex((h) => names.includes(h)); if (i >= 0) col[k] = i; });
     const val = (r, k) => { if (col[k] == null) return ''; const v = r[col[k]]; if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`; return v; };
-    const rows = aoa.slice(hi + 1).map((r) => ({ date: val(r, 'date'), telecaller: val(r, 'telecaller'), studentName: val(r, 'studentName'), phone: String(val(r, 'phone') || ''), callStatus: val(r, 'callStatus'), area: val(r, 'area'), temp: val(r, 'temp'), counsellor: val(r, 'counsellor'), remark: val(r, 'remark') }))
+    const rows = aoa.slice(hi + 1).map((r) => ({ date: val(r, 'date'), telecaller: val(r, 'telecaller'), studentName: val(r, 'studentName'), phone: String(val(r, 'phone') || ''), callStatus: val(r, 'callStatus'), area: val(r, 'area'), temp: val(r, 'temp'), counsellor: val(r, 'counsellor'), remark: val(r, 'remark'), source: val(r, 'source') }))
       .filter((r) => r.phone || r.studentName);
     if (!rows.length) return toast('No filled rows found', true);
     try {
-      const res = await api('importLeads', { rows });
-      out.innerHTML = `<div class="sec" style="margin-top:14px"><b>✅ ${res.added} added · ${res.skipped} skipped</b>${res.problems.length ? `<ul style="font-size:12.5px;color:var(--muted)">${res.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>`;
+      const btn = document.querySelector('[data-act=do-import]'); if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
+      const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = no; fr.readAsDataURL(file); });
+      const res = await api('importLeads', { rows, source, fileName: file.name, file: window.DemoAPI ? undefined : { data } });
+      if (btn) { btn.disabled = false; btn.textContent = 'Upload'; }
+      out.innerHTML = `<div class="sec" style="margin-top:14px"><b>✅ ${res.added} added · ${res.skipped} skipped</b> <span class="muted">· source ${esc(res.upload.source)} · main admin will be emailed</span>${res.problems.length ? `<ul style="font-size:12.5px;color:var(--muted)">${res.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>`;
       S.data = await api('bootstrap');
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { const btn = document.querySelector('[data-act=do-import]'); if (btn) { btn.disabled = false; btn.textContent = 'Upload'; } toast(e.message, true); }
+  }
+  async function uploadsModal() {
+    let list; try { list = await api('listUploads'); } catch (e) { return toast(e.message, true); }
+    const admin = me().role === 'admin' && !window.DemoAPI;
+    modal(`<h2>🗂 Excel upload history</h2><p class="muted">Every sheet uploaded to the Seamedu hub, with its source code. ${admin ? 'Tap a file name to download the original.' : ''}</p>
+      <div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>When</th><th>By</th><th>Source code</th><th>File</th><th>Added</th><th>Skipped</th><th>Email</th></tr></thead><tbody>
+      ${list.map((u) => `<tr><td>${fmtDT(u.at)}</td><td>${esc(u.by)}</td><td><span class="pill">${esc(u.source)}</span></td><td>${admin && u.hasFile ? `<a href="/api/upload/${encodeURIComponent(u.id)}">${esc(u.fileName)}</a>` : esc(u.fileName)}</td><td>${u.added}</td><td>${u.skipped}</td><td>${u.mailed ? '<span class="pill ok">sent</span>' : '<span class="pill pending">not sent</span>'}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">No uploads yet.</div></td></tr>'}
+      </tbody></table></div><div style="text-align:right;margin-top:12px"><button class="btn btn-red" data-act="close">Close</button></div>`);
   }
 
   /* ---------------- overlays ---------------- */
@@ -633,8 +673,8 @@
   function showHelp() {
     store.set('sah_help_' + me().id, '1');
     const r = me().role;
-    const tip = { telecaller: 'Your job: log every call, mark Hot/Warm/Cold, and hand interested students to a counsellor quickly.', counsellor: 'Your job: open "Follow-ups" every morning, clear Overdue first, then Due today. Tap ✓ to mark done.', manager: 'Your job: watch Home and Performance, nudge people with overdue work, push notices, create team logins.', admin: 'You control everything: accounts, targets, drop-down lists and backups.' }[r];
-    modal(`<h2>How the Calling Hub works</h2><p class="muted">One lead = one record shared by telecaller and counsellor. No more two sheets.</p>
+    const tip = { telecaller: 'Your job: log every call, mark Hot/Warm/Cold, and hand interested students to a counsellor quickly.', counsellor: 'Your job: open "Follow-ups" every morning, clear Overdue first, then Due today. Tap ✓ to mark done.', manager: 'Your job: watch Home and Performance, nudge people with overdue work, push notices and check the upload history.', admin: 'You control everything: only you create accounts. Targets, drop-down lists, upload history and backups are here too.' }[r];
+    modal(`<h2>How the Seamedu Calling Hub works</h2><p class="muted">One lead = one record shared by telecaller and counsellor. No more two sheets.</p>
       <div class="steps"><div><b>1</b><strong>Telecaller calls</strong><br>Logs call status, interest and Hot / Warm / Cold.</div><div><b>2</b><strong>Hand over</strong><br>Picks a counsellor. The date is saved → telecaller TAT.</div>
       <div><b>3</b><strong>3 follow-ups</strong><br>Targets appear by themselves: +${D().settings.followups.join(', +')} days.</div><div><b>4</b><strong>Close</strong><br>FU 3 done or admission/lost → TAT ON TIME or LATE.</div></div>
       <div class="notice-bar" style="background:var(--bg);border-color:var(--line)"><span style="font-size:20px">💡</span><div>${esc(tip)}</div></div>
@@ -669,7 +709,12 @@
       case 'export-perf': exportPerf(); break;
       case 'import': importModal(); break;
       case 'do-import': doImport(); break;
-      case 'template': download('Lead_Upload_Template', { 'Telecaller Tracker': [['Date', 'Telecaller Name', 'Student Name', 'Contact Number', 'Call Status', 'Area of Interest', 'Lead Status', 'Assigned To', 'Remark'], [D().today, D().users.find((u) => u.role === 'telecaller')?.name || 'Telecaller name', 'Student name', '9876543210', D().settings.callStatuses[0], D().settings.areas[0], 'Hot', '', '']] }); break;
+      case 'uploads': uploadsModal(); break;
+      case 'owner-reset': e.preventDefault(); ownerResetModal(); break;
+      case 'owner-send': { const f = document.getElementById('orForm'); if (!f.username.value.trim()) { toast('Enter the main admin username', true); break; } try { const r2 = await api('owner-reset/request', { username: f.username.value }); toast(r2.message || 'OTP sent'); } catch (x) { toast(x.message, true); } break; }
+      case 'send-otp': try { const r2 = await api('requestOwnerOtp'); toast(`OTP sent to ${r2.sentTo}${r2.demoOtp ? ' — demo OTP: ' + r2.demoOtp : ''}`); } catch (x) { toast(x.message, true); } break;
+      case 'unlock-user': try { await api('updateUser', { id, unlock: true }); toast('Account unlocked'); await refresh(); } catch (x) { toast(x.message, true); } break;
+      case 'template': download('Seamedu_Lead_Upload_Template', { 'Telecaller Tracker': [['Date', 'Telecaller Name', 'Student Name', 'Contact Number', 'Call Status', 'Area of Interest', 'Lead Status', 'Assigned To', 'Remark', 'Source Code'], [D().today, D().users.find((u) => u.role === 'telecaller')?.name || 'Telecaller name', 'Student name', '9876543210', D().settings.callStatuses[0], D().settings.areas[0], 'Hot', '', '', 'FB-NOV-26']] }); break;
       case 'perf-week': { const base = Core.addDays(D().today, +el.dataset.v); S.perf = Core.weekRange(base); renderView(); break; }
       case 'push': pushNoticeModal(); break;
       case 'read': try { await api('readNotice', { id }); const n = D().notices.find((x) => x.id === id); if (n) n.read = true; closeOverlay(); render(); } catch (x) { toast(x.message, true); } break;

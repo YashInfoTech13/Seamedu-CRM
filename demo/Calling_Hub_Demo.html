@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Seamedu Admission Calling Hub — Demo</title>
+<title>Seamedu Admission Calling Hub — Demo</title><meta name="description" content="Seamedu Admission Calling Hub demo">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap">
-<style>/* Seamedu-inspired theme: bold black + signature red, clean white cards */
+<style>/* Seamedu Admission Calling Hub — Seamedu theme: bold black + signature red, clean white cards */
 :root{
   --ink:#121212; --ink2:#1c1c1e; --ink3:#2a2a2d;
   --red:#e4202a; --red-d:#b8141d; --red-soft:#fdeceb;
@@ -248,7 +248,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 </style></head><body><div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>/* =====================================================================
-   Seamedu Admission Calling Hub — shared business logic
+   Seamedu Admission Calling Hub — shared business logic (Seamedu, Pune)
    One lead record = Telecaller Tracker + Counsellor Calling Tracker,
    synchronised. Used by the server (Node) and by the browser (demo).
    ===================================================================== */
@@ -258,9 +258,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Only the Super Admin creates accounts. Only the main admin (Seamedu owner) can create another Super Admin.
+  const SEAMEDU_OWNER_EMAIL = 'yashinfotech13@gmail.com';
   const ROLES = {
     admin:      { label: 'Super Admin',          rank: 4, canCreate: ['admin', 'manager', 'telecaller', 'counsellor'] },
-    manager:    { label: 'Admission Manager',    rank: 3, canCreate: ['telecaller', 'counsellor'] },
+    manager:    { label: 'Admission Manager',    rank: 3, canCreate: [] },
     telecaller: { label: 'Telecaller',           rank: 1, canCreate: [] },
     counsellor: { label: 'Counsellor',           rank: 1, canCreate: [] },
   };
@@ -274,8 +276,9 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       leads: [],
       notices: [],
       audit: [],
+      uploads: [],
       settings: {
-        orgName: 'Seamedu Admissions',
+        orgName: 'Seamedu School of Pro-Expressionism',
         logoUrl: 'https://www.seamedu.com/images/seamedu-white-logo.svg',
         callStatuses: ['Connected', 'Follow-up Scheduled', 'Ringing / No Answer', 'Busy / Callback', 'Not Interested', 'Invalid / Switch Off'],
         temps: ['Hot', 'Warm', 'Cold'],
@@ -325,15 +328,24 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   const str = (v, max = 300) => (v == null ? '' : String(v).trim().slice(0, max));
   const pick = (v, list) => (list.includes(v) ? v : '');
   const cleanPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; };
-  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  const publicUser = (u) => u && ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone || '', active: u.active, createdBy: u.createdBy || '', mustChange: !!u.mustChange, createdAt: u.createdAt, lastLogin: u.lastLogin || '' });
+  // Cryptographically random ids (Node 18+ and all modern browsers have globalThis.crypto)
+  const uid = () => {
+    const c = typeof globalThis !== 'undefined' && globalThis.crypto;
+    if (c && c.getRandomValues) { const a = new Uint8Array(10); c.getRandomValues(a); return Array.from(a, (x) => (x % 36).toString(36)).join(''); }
+    return Math.random().toString(36).slice(2, 12);
+  };
+  const publicUser = (u) => u && ({ id: u.id, username: u.username, name: u.name, role: u.role, owner: !!u.owner, phone: u.phone || '', active: u.active, createdBy: u.createdBy || '', mustChange: !!u.mustChange, createdAt: u.createdAt, lastLogin: u.lastLogin || '', locked: !!(u.lockedUntil && u.lockedUntil > Date.now()) });
+  const SOURCE_RE = /^[A-Za-z0-9][A-Za-z0-9 _\-\/.&]{1,39}$/;
+  const cleanSource = (v) => { const s2 = str(v, 40); return s2 && SOURCE_RE.test(s2) ? s2 : ''; };
   function log(db, user, action, detail) {
     db.audit.unshift({ at: nowISO(), by: user ? user.name : 'system', action, detail: str(detail, 300) });
     if (db.audit.length > 2000) db.audit.length = 2000;
   }
   function checkPassword(p) {
-    if (typeof p !== 'string' || p.length < 8 || !/[A-Za-z]/.test(p) || !/\d/.test(p))
-      fail('Password must be at least 8 characters with letters and numbers.');
+    if (typeof p !== 'string' || p.length < 8 || p.length > 128 || !/[A-Za-z]/.test(p) || !/\d/.test(p))
+      fail('Password must be 8–128 characters with letters and numbers.');
+    if (/^(password|seamedu|admin|welcome|qwerty)\d*[^A-Za-z0-9]*\d*$/i.test(p) || /^(admin@1234|demo@1234|seamedu@123)$/i.test(p))
+      fail('This password is too easy to guess. Choose another one.');
   }
 
   /* ---------- derived fields (the "synchronisation") ---------- */
@@ -408,6 +420,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       if (body.area !== undefined) set('area', pick(body.area, S.areas), 'Interest');
       if (body.temp !== undefined) set('temp', pick(body.temp, S.temps), 'Lead temperature');
       if (body.tcRemark !== undefined) set('tcRemark', str(body.tcRemark), 'Telecaller remark');
+      if (body.source !== undefined) set('source', cleanSource(body.source), 'Source code');
       if (body.counsellorId !== undefined && body.counsellorId !== lead.counsellorId) {
         const c = db.users.find((u) => u.id === body.counsellorId && u.role === 'counsellor' && u.active);
         if (body.counsellorId && !c) fail('Choose an active counsellor.');
@@ -521,26 +534,30 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       const users = db.users.map((u) => ({ id: u.id, name: u.name, role: u.role, active: u.active }));
       const notices = db.notices.filter((n) => !n.roles.length || n.roles.includes(user.role) || isBoss(user))
         .map((n) => Object.assign({}, n, { read: (n.readBy || []).includes(user.id), readBy: isBoss(user) ? (n.readBy || []).length : undefined }));
-      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES };
+      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL) };
     },
 
-    changePassword({ db, user, hash, verify }, b) {
+    changePassword({ db, user, hash, verify, checkOtp }, b) {
       if (!verify(String(b.old || ''), user.passHash)) fail('Current password is not correct.');
       checkPassword(b.new);
       if (b.new === b.old) fail('New password must be different.');
+      // The main admin password can only change with the OTP mailed to the Seamedu owner email
+      if (user.owner && !(checkOtp && checkOtp(user, b.otp))) fail(`Enter the valid OTP sent to ${maskEmail(SEAMEDU_OWNER_EMAIL)}.`, 403);
       user.passHash = hash(b.new); user.mustChange = false;
       log(db, user, 'Password changed', user.username);
       return { ok: true };
     },
 
     listUsers({ db, user }) {
-      require(isBoss(user));
+      require(user.role === 'admin', 'Only the Super Admin manages accounts.');
       return db.users.map(publicUser);
     },
 
     createUser({ db, user, hash, now }, b) {
       const role = String(b.role || '');
+      require(user.role === 'admin', 'Only the Super Admin can create new accounts.');
       require(ROLES[user.role].canCreate.includes(role), `${ROLES[user.role].label} cannot create ${role || 'this'} accounts.`);
+      require(role !== 'admin' || user.owner, 'Only the main admin can create another Super Admin.');
       const username = str(b.username, 40).toLowerCase();
       if (!/^[a-z0-9._-]{3,40}$/.test(username)) fail('Username: 3–40 letters, numbers, dot, dash or underscore.');
       if (db.users.some((u) => u.username === username)) fail('This username is already taken.');
@@ -553,7 +570,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 
     updateUser({ db, user, hash }, b) {
       const u = db.users.find((x) => x.id === b.id); if (!u) fail('Account not found.', 404);
-      require(user.role === 'admin' || ROLES[user.role].canCreate.includes(u.role), 'You can only manage accounts below your level.');
+      require(user.role === 'admin', 'Only the Super Admin manages accounts.');
+      // Main admin account is protected: nobody can reset, deactivate or change its role here
+      if (u.owner && (b.password || b.active !== undefined || b.role !== undefined)) fail(`The main admin account is protected. Its password changes only with the OTP sent to ${maskEmail(SEAMEDU_OWNER_EMAIL)}.`, 403);
+      if (u.owner && u.id !== user.id) fail('Only the main admin can edit the main admin account.', 403);
+      if (u.role === 'admin' && u.id !== user.id && !user.owner) fail('Only the main admin can manage other Super Admins.', 403);
       if (u.id === user.id && b.active === false) fail('You cannot deactivate your own account.');
       if (b.name !== undefined) u.name = str(b.name, 60) || u.name;
       if (b.phone !== undefined) u.phone = cleanPhone(b.phone);
@@ -563,9 +584,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       }
       if (b.role !== undefined && b.role !== u.role) {
         require(ROLES[user.role].canCreate.includes(b.role), 'You cannot give this role.');
+        require(b.role !== 'admin' || user.owner, 'Only the main admin can make someone a Super Admin.');
         log(db, user, 'Role changed', `${u.name}: ${u.role} → ${b.role}`); u.role = b.role;
       }
-      if (b.password) { checkPassword(b.password); u.passHash = hash(b.password); u.mustChange = true; log(db, user, 'Password reset', u.name); }
+      if (b.password) { checkPassword(b.password); u.passHash = hash(b.password); u.mustChange = true; u.failed = 0; u.lockedUntil = 0; log(db, user, 'Password reset', u.name); }
+      if (b.unlock) { u.failed = 0; u.lockedUntil = 0; log(db, user, 'Account unlocked', u.name); }
       return publicUser(u);
     },
 
@@ -606,8 +629,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     },
 
     importLeads({ db, user, now }, b) {
-      require(user.role === 'telecaller' || isBoss(user));
+      require(user.role === 'telecaller' || isBoss(user), 'Only telecallers, managers and admins can upload lead sheets.');
+      const source = cleanSource(b.source);
+      if (!source) fail('Enter the Source Code Name (2–40 letters/numbers, e.g. FB-NOV-26 or Website).');
       const rows = Array.isArray(b.rows) ? b.rows.slice(0, 5000) : [];
+      if (!rows.length) fail('The sheet has no filled rows.');
+      const fileName = str(b.fileName, 120).replace(/[^\w .()\-]/g, '_') || 'upload.xlsx';
       const byName = (n, role) => { n = String(n || '').trim().toLowerCase(); return n && db.users.find((u) => u.role === role && (u.name.toLowerCase() === n || u.username === n || u.name.toLowerCase().split(' ')[0] === n)); };
       let added = 0, skipped = 0; const problems = [];
       rows.forEach((r, i) => {
@@ -615,12 +642,20 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
         if (!tc) { skipped++; problems.push(`Row ${i + 2}: telecaller "${r.telecaller || ''}" not found`); return; }
         const c = byName(r.counsellor, 'counsellor');
         try {
-          actions.saveLead({ db, user, now }, { telecallerId: tc.id, date: r.date, studentName: r.studentName, phone: r.phone, callStatus: r.callStatus, area: r.area, temp: r.temp, counsellorId: c ? c.id : undefined, assignedOn: r.assignedOn || undefined, tcRemark: r.remark });
+          actions.saveLead({ db, user, now }, { telecallerId: tc.id, date: r.date, studentName: r.studentName, phone: r.phone, callStatus: r.callStatus, area: r.area, temp: r.temp, counsellorId: c ? c.id : undefined, assignedOn: r.assignedOn || undefined, tcRemark: r.remark, source: cleanSource(r.source) || source });
           added++;
         } catch (e) { skipped++; if (problems.length < 30) problems.push(`Row ${i + 2}: ${e.message}`); }
       });
-      log(db, user, 'Bulk import', `${added} added, ${skipped} skipped`);
-      return { added, skipped, problems };
+      const up = { id: uid(), at: nowISO(now), by: user.name, byId: user.id, role: user.role, source, fileName, rows: rows.length, added, skipped, mailed: false, hasFile: false };
+      db.uploads = db.uploads || [];
+      db.uploads.unshift(up); if (db.uploads.length > 1000) db.uploads.length = 1000;
+      log(db, user, 'Excel uploaded', `${fileName} · source ${source} · ${added} added, ${skipped} skipped`);
+      return { added, skipped, problems, upload: up };
+    },
+
+    listUploads({ db, user }) {
+      require(isBoss(user), 'Only admin and managers can see upload history.');
+      return (db.uploads || []).slice(0, 300);
     },
 
     pushNotice({ db, user, now }, b) {
@@ -674,28 +709,44 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     return actions[name](ctx, body || {});
   }
 
+  // 10 wrong passwords → that account is locked for 15 minutes
+  const MAX_FAILS = 10, LOCK_MS = 15 * 60e3;
   function login(db, username, password, verify, now) {
+    const t = now || Date.now();
     const u = db.users.find((x) => x.username === String(username || '').trim().toLowerCase());
-    if (!u || !verify(String(password || ''), u.passHash)) fail('Wrong username or password.', 401);
+    if (u && u.lockedUntil && u.lockedUntil > t) { verify(String(password || ''), null); fail('Too many wrong passwords. This account is locked for 15 minutes.', 423); }
+    if (!u || !verify(String(password || ''), u ? u.passHash : null)) {
+      if (u) {
+        u.failed = (u.failed || 0) + 1;
+        if (u.failed >= MAX_FAILS) { u.lockedUntil = t + LOCK_MS; u.failed = 0; log(db, null, 'Account locked (wrong passwords)', u.username); }
+      }
+      fail('Wrong username or password.', 401);
+    }
     if (!u.active) fail('This account is deactivated. Contact your admin.', 403);
-    u.lastLogin = nowISO(now); log(db, u, 'Logged in', u.username);
+    u.failed = 0; u.lockedUntil = 0;
+    u.lastLogin = nowISO(t); log(db, u, 'Logged in', u.username);
     return u;
   }
+  function maskEmail(e) { const [a, d] = String(e).split('@'); return a.slice(0, 3) + '•••@' + d; }
 
-  return { ROLES, FINAL_STATUSES, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, checkPassword, uid, AppError };
+  return { ROLES, FINAL_STATUSES, SEAMEDU_OWNER_EMAIL, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, cleanSource, checkPassword, maskEmail, publicUser, uid, AppError };
 });
-</script><script>/* DEMO MODE ONLY — runs the same business logic in the browser with sample data.
-   Not loaded by the real server deployment. */
+</script><script>/* Seamedu Admission Calling Hub — DEMO MODE ONLY
+   Runs the same business logic in the browser with sample data.
+   Not loaded by the real server deployment. In the demo the OTP is shown on screen
+   instead of being emailed to the Seamedu owner, and no emails are sent. */
 (function () {
   'use strict';
-  const Core = window.Core, KEY = 'sah_demo_db_v1';
+  const Core = window.Core, KEY = 'seamedu_demo_db_v2';
   const hash = (p) => 'demo:' + p, verify = (p, h) => h === 'demo:' + p;
-  let session = null;
+  let session = null, demoOtp = null;
+  const checkOtp = (u, code) => { const ok = !!(u && u.owner && demoOtp && String(code || '').trim() === demoOtp); if (ok) demoOtp = null; return ok; };
+  const newOtp = () => { demoOtp = String(Math.floor(100000 + Math.random() * 900000)); return demoOtp; };
 
   function seed() {
     const db = Core.defaults(), today = Core.todayIST(), pw = hash('Demo@1234');
     const mk = (username, name, role) => { const u = { id: Core.uid(), username, name, role, passHash: pw, active: true, mustChange: false, createdBy: 'system', createdAt: new Date().toISOString() }; db.users.push(u); return u; };
-    mk('admin', 'Dr. Atul Kathole', 'admin');
+    mk('admin', 'Dr. Atul Kathole', 'admin').owner = true;
     const mgr = mk('yashinfotech', 'Yash InfoTech', 'manager');
     const tcs = ['Anjali Kadam', 'Mahesh Chorghe', 'Krushna Musmade', 'Guarav Nirgule', 'Moazzam Mushtaque', 'Pooja Joshi', 'Shreyas Jagtap', 'Soni Rane']
       .map((n) => mk(n.split(' ')[0].toLowerCase(), n, 'telecaller'));
@@ -709,7 +760,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       const off = -rnd(13), tc = tcs[rnd(tcs.length)];
       const call = S.callStatuses[[0, 0, 0, 1, 2, 2, 3, 4, 5][rnd(9)]];
       const temp = call === 'Connected' || call === 'Follow-up Scheduled' ? S.temps[rnd(3)] : call === 'Not Interested' ? 'Cold' : '';
-      const body = { studentName: `${first[rnd(20)]} ${last[rnd(10)]}`, phone: '9' + String(100000000 + rnd(899999999)).slice(0, 9), callStatus: call, area: S.areas[rnd(6)], temp };
+      const body = { studentName: `${first[rnd(20)]} ${last[rnd(10)]}`, phone: '9' + String(100000000 + rnd(899999999)).slice(0, 9), callStatus: call, area: S.areas[rnd(6)], temp, source: ['Website', 'FB-NOV-26', 'Walk-in', 'Education-Fair-Pune'][rnd(4)] };
       let lead;
       try { lead = Core.run('saveLead', ctxFor(tc, off), Object.assign({ date: Core.addDays(today, off) }, body)); } catch (e) { continue; }
       if (temp === 'Hot' || (temp === 'Warm' && rnd(2))) {
@@ -723,6 +774,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     }
     Core.run('pushNotice', ctxFor(db.users[0], 0), { title: 'Welcome to the new Admission Calling Hub 🎉', body: 'From today all calls and follow-ups are logged here — no more separate sheets. Telecallers: hand Hot leads to a counsellor the same day. Counsellors: clear Overdue first every morning.', roles: [], priority: 'urgent' });
     Core.run('pushNotice', ctxFor(mgr, 0), { title: 'Open House this Saturday, 11 AM', body: 'Invite every Hot and Warm lead for a campus visit. Mark the meeting in Follow-up 2.', roles: ['telecaller', 'counsellor'], priority: 'normal' });
+    db.uploads = [{ id: Core.uid(), at: new Date().toISOString(), by: 'Mahesh Chorghe', byId: tcs[1].id, role: 'telecaller', source: 'FB-NOV-26', fileName: 'TeleCaller_Calling.xlsx', rows: 24, added: 22, skipped: 2, mailed: true, hasFile: true }];
     db.audit = db.audit.slice(0, 20);
     return db;
   }
@@ -732,15 +784,26 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   persist();
 
   window.DemoAPI = {
-    accounts: [{ u: 'admin', label: 'Super Admin' }, { u: 'yashinfotech', label: 'Manager (Yash InfoTech)' }, { u: 'mahesh', label: 'Telecaller' }, { u: 'sangita', label: 'Counsellor' }],
+    accounts: [{ u: 'admin', label: 'Main Admin (Dr. Atul Kathole)' }, { u: 'yashinfotech', label: 'Manager (Yash InfoTech)' }, { u: 'mahesh', label: 'Telecaller' }, { u: 'sangita', label: 'Counsellor' }],
     async call(action, body) {
       await new Promise((r) => setTimeout(r, 60));
       try {
         if (action === 'login') { const u = Core.login(db, body.username, body.password, verify); session = u.id; persist(); return { ok: true }; }
         if (action === 'logout') { session = null; return { ok: true }; }
+        const owner = db.users.find((u) => u.owner);
+        if (action === 'owner-reset/request') {
+          const m = `Demo: OTP would be emailed to ${Core.maskEmail(Core.SEAMEDU_OWNER_EMAIL)}.`;
+          return owner && String(body.username || '').trim().toLowerCase() === owner.username ? { ok: true, message: `${m} Demo OTP: ${newOtp()}` } : { ok: true, message: m };
+        }
+        if (action === 'owner-reset/confirm') {
+          if (!owner || String(body.username || '').trim().toLowerCase() !== owner.username || !checkOtp(owner, body.otp)) throw new Core.AppError('Wrong OTP or it has expired.', 403);
+          Core.checkPassword(body.new); owner.passHash = hash(body.new); owner.mustChange = false; persist(); return { ok: true };
+        }
         const user = db.users.find((u) => u.id === session && u.active);
         if (!user) throw new Core.AppError('Please log in.', 401);
-        const out = Core.run(action, { db, user, hash, verify }, body);
+        if (action === 'requestOwnerOtp') { if (!user.owner) throw new Core.AppError('Only the main admin uses an OTP.', 403); return { ok: true, sentTo: Core.maskEmail(Core.SEAMEDU_OWNER_EMAIL), demoOtp: newOtp() }; }
+        const out = Core.run(action, { db, user, hash, verify, checkOtp }, body);
+        if (action === 'importLeads') out.upload.mailed = true; // demo: pretend the email went out
         persist();
         return JSON.parse(JSON.stringify(out));
       } catch (e) { throw new Error(e.message); }
@@ -748,7 +811,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     reset() { try { localStorage.removeItem(KEY); } catch (e) {} db = seed(); persist(); },
   };
 })();
-</script><script>/* Seamedu Admission Calling Hub — front-end (vanilla JS, no build step) */
+</script><script>/* Seamedu Admission Calling Hub — front-end (vanilla JS, no build step) · Seamedu, Pune */
 (function () {
   'use strict';
   const Core = window.Core;
@@ -763,7 +826,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     if (window.DemoAPI) return window.DemoAPI.call(action, body);
     let r;
     try {
-      r = await fetch('/api/' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'SAH' }, body: JSON.stringify(body || {}) });
+      r = await fetch('/api/' + action.replace(/[^\w\/-]/g, ''), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Seamedu' }, body: JSON.stringify(body || {}) });
     } catch (e) { throw new Error('Cannot reach the server. Check your internet.'); }
     const j = await r.json().catch(() => ({ error: 'Unexpected server reply.' }));
     if (!r.ok) {
@@ -823,15 +886,15 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
           <p>Telecallers and counsellors work on the same lead — no more two sheets. Targets, TAT and follow-ups update by themselves.</p>
           <div class="flow"><span><b>1</b>Call & log</span><span><b>2</b>Hand over</span><span><b>3</b>3 follow-ups</span><span><b>4</b>Admission</span></div>
         </div>
-        <small style="color:#888;position:relative;z-index:1">Admission Calling Hub · Secure staff login · Powered by <b style="color:#ddd">Yash InfoTech</b></small>
+        <small style="color:#888;position:relative;z-index:1">Seamedu Admission Calling Hub · Secure staff login · Powered by <b style="color:#ddd">Yash InfoTech</b></small>
       </div>
       <div class="login-form"><form class="login-card" id="loginForm" autocomplete="on">
-        <h2>Welcome back 👋</h2><div class="sub">Log in with the account your admin created for you.</div>
+        <h2>Welcome to Seamedu 👋</h2><div class="sub">Log in with the account your Seamedu admin created for you.</div>
         ${error ? `<div class="err">${esc(error)}</div>` : ''}
         <label class="f"><span>Username</span><input class="in" name="username" autocomplete="username" required autofocus></label>
         <label class="f"><span>Password</span><input class="in" type="password" name="password" autocomplete="current-password" required></label>
         <button class="btn btn-red btn-block" type="submit">Log in →</button>
-        <p class="muted" style="font-size:12.5px;margin-top:14px">Forgot password? Ask your Admission Manager or Super Admin to reset it.</p>
+        <p class="muted" style="font-size:12.5px;margin-top:14px">Forgot password? Ask the Seamedu Super Admin to reset it. <a href="#" data-act="owner-reset">Main admin? Reset with OTP</a></p>
         ${demo ? `<div class="demo-box"><b>Demo accounts</b> (password <code>Demo@1234</code>) — tap to fill:<br>${demo.map((a) => `<button type="button" data-act="demo-fill" data-u="${esc(a.u)}">${esc(a.label)}</button>`).join('')}</div>` : ''}
       </form></div></div>`;
     fixLogos();
@@ -852,10 +915,13 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   }
 
   function renderPasswordChange(forced, err) {
+    const owner = me().owner;
     const html = `<div class="${forced ? 'login-form' : ''}" style="${forced ? 'min-height:100vh' : ''}"><form class="login-card" id="pwForm">
       <h2>${forced ? 'Set your own password 🔒' : 'Change password'}</h2>
       <div class="sub">${forced ? 'For security, choose a new password before you start.' : ''} Use 8+ characters with letters and numbers.</div>
       ${err ? `<div class="err">${esc(err)}</div>` : ''}
+      ${owner ? `<div class="sec" style="margin-bottom:12px"><b>🛡️ Main admin account</b><br><span class="muted" style="font-size:12.5px">The password can only change with the OTP sent to <b>${esc(D().ownerEmailHint)}</b>.</span>
+        <div style="display:flex;gap:8px;margin-top:8px"><input class="in" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit OTP" required style="margin:0"><button type="button" class="btn btn-dark" data-act="send-otp">Send OTP</button></div></div>` : ''}
       <label class="f"><span>Current password</span><input class="in" type="password" name="old" autocomplete="current-password" required></label>
       <label class="f"><span>New password</span><input class="in" type="password" name="new" autocomplete="new-password" required minlength="8"></label>
       <label class="f"><span>Repeat new password</span><input class="in" type="password" name="new2" autocomplete="new-password" required></label>
@@ -866,8 +932,25 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     document.getElementById('pwForm').addEventListener('submit', async (e) => {
       e.preventDefault(); const fd = new FormData(e.target);
       if (fd.get('new') !== fd.get('new2')) return renderPasswordChange(forced, 'The two new passwords do not match.');
-      try { await api('changePassword', { old: fd.get('old'), new: fd.get('new') }); closeOverlay(); toast('Password updated ✓'); await boot(); }
+      try { await api('changePassword', { old: fd.get('old'), new: fd.get('new'), otp: fd.get('otp') || undefined }); closeOverlay(); toast('Password updated ✓'); await boot(); }
       catch (er) { renderPasswordChange(forced, er.message); }
+    });
+  }
+
+  /* Main admin forgot password → OTP to the Seamedu owner email */
+  function ownerResetModal(msg, err) {
+    modal(`<h2>🛡️ Reset main admin password</h2><p class="muted">An OTP is sent only to the Seamedu owner email. Without it the main admin password cannot change.</p>
+      ${msg ? `<div class="sec" style="margin-bottom:10px">${esc(msg)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}
+      <form id="orForm"><label class="f"><span>Main admin username</span><input class="in" name="username" required autocomplete="username"></label>
+      <button type="button" class="btn btn-dark" data-act="owner-send">Send OTP</button>
+      <label class="f" style="margin-top:12px"><span>OTP</span><input class="in" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+      <label class="f"><span>New password</span><input class="in" type="password" name="new" autocomplete="new-password" minlength="8"></label>
+      <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn btn-ghost" data-act="close">Cancel</button><button class="btn btn-red">Reset password</button></div></form>`);
+    const f = document.getElementById('orForm');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api('owner-reset/confirm', { username: f.username.value, otp: f.otp.value, new: f.new.value }); closeOverlay(); renderLogin(); toast('Main admin password reset ✓ Please log in.'); }
+      catch (x) { toast(x.message, true); }
     });
   }
 
@@ -882,7 +965,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     if (isBoss()) items.push(['perf', '📊', 'Performance']);
     items.push(['champs', '🏆', 'Champions']);
     items.push(['notices', '📣', 'Notices', unread]);
-    if (isBoss()) items.push(['team', '👥', 'Team & Access']);
+    if (r === 'admin') items.push(['team', '👥', 'Team & Access']);
     if (r === 'admin') items.push(['settings', '⚙️', 'Settings']);
     return items;
   }
@@ -890,7 +973,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     const m = me();
     app.innerHTML = `<div class="shell">
       <aside class="side">
-        <div class="brand">${logoHTML(true)}<small>Admission Calling Hub</small><small class="pwr">Powered by Yash InfoTech</small></div>
+        <div class="brand">${logoHTML(true)}<small>Seamedu Admission Calling Hub</small><small class="pwr">Powered by Yash InfoTech</small></div>
         <nav class="nav">${navItems().map(([k, ic, lb, b]) => `<a data-act="nav" data-v="${k}" class="${S.view === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}${b ? `<span class="badge">${b}</span>` : ''}</a>`).join('')}</nav>
         <div class="me"><div class="avatar">${esc(initials(m.name))}</div><div><b>${esc(m.name)}</b><small>${esc(D().roles[m.role].label)}</small></div>
           <button title="Log out" data-act="logout">⎋</button></div>
@@ -1022,7 +1105,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   function filtered() {
     const f = S.f, q = f.q.toLowerCase(), today = D().today, w = Core.weekRange(today);
     return leads().filter((l) => {
-      if (q && !(`${l.id} ${l.studentName} ${l.phone} ${uname(l.telecallerId)} ${uname(l.counsellorId)} ${l.area}`.toLowerCase().includes(q))) return false;
+      if (q && !(`${l.id} ${l.studentName} ${l.phone} ${uname(l.telecallerId)} ${uname(l.counsellorId)} ${l.area} ${l.source || ''}`.toLowerCase().includes(q))) return false;
       if (f.temp && l.temp !== f.temp) return false;
       if (f.call && l.callStatus !== f.call) return false;
       if (f.tat && l.cTat !== f.tat && l.tcSla !== f.tat) return false;
@@ -1040,9 +1123,9 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     const opt = (arr, cur, all) => `<option value="">${all}</option>` + arr.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const canAdd = r === 'telecaller' || isBoss();
     return setTop(r === 'telecaller' || r === 'counsellor' ? 'My Leads' : 'All Leads',
-      `${canAdd ? '<button class="btn btn-red" data-act="new">＋ New lead</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button>' : ''}<button class="btn btn-ghost" data-act="export">⬇ Excel</button>`) +
+      `${canAdd ? '<button class="btn btn-red" data-act="new">＋ New lead</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button>' : ''}${isBoss() ? '<button class="btn btn-ghost" data-act="uploads">🗂 Upload history</button>' : ''}<button class="btn btn-ghost" data-act="export">⬇ Excel</button>`) +
       `<div class="filters">
-        <input class="in search" placeholder="🔍 Search name, number, ID, person…" data-f="q" value="${esc(S.f.q)}">
+        <input class="in search" placeholder="🔍 Search name, number, ID, person, source…" data-f="q" value="${esc(S.f.q)}">
         <select class="in" data-f="range"><option value="all" ${S.f.range === 'all' ? 'selected' : ''}>All dates</option><option value="today" ${S.f.range === 'today' ? 'selected' : ''}>Today</option><option value="week" ${S.f.range === 'week' ? 'selected' : ''}>This week</option></select>
         <select class="in" data-f="temp">${opt(S2.temps, S.f.temp, 'All temperatures')}</select>
         <select class="in" data-f="call">${opt(S2.callStatuses, S.f.call, 'All call status')}</select>
@@ -1051,11 +1134,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
         ${Object.values(S.f).some((v) => v && v !== 'all') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
       </div>
       <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}</div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
-      ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Source</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
+      ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td><td>${l.source ? `<span class="pill">${esc(l.source)}</span>` : '—'}</td>
         <td>${l.counsellorId ? esc(uname(l.counsellorId)) : '<span class="pill pending">Not assigned</span>'}</td>
         <td>${l.nextDue ? `<span class="pill ${l.nextDue.state === 'overdue' ? 'late' : l.nextDue.state === 'today' ? 'dark' : ''}">FU${l.next + 1} · ${fmt(l.nextDue.tgt)}</span>` : l.completedOn ? '<span class="pill ok">Completed</span>' : '—'}</td>
-        <td>${tatPill(l.tcSla)}</td><td>${l.counsellorId ? tatPill(l.cTat) + (l.delay ? ` <small class="muted">+${l.delay}d</small>` : '') : '—'}</td><td>${esc(l.leadStatus || '')}</td></tr>`).join('') || '<tr><td colspan="13"><div class="empty"><span class="big">🗂️</span>No leads match. Try clearing filters.</div></td></tr>'}
+        <td>${tatPill(l.tcSla)}</td><td>${l.counsellorId ? tatPill(l.cTat) + (l.delay ? ` <small class="muted">+${l.delay}d</small>` : '') : '—'}</td><td>${esc(l.leadStatus || '')}</td></tr>`).join('') || '<tr><td colspan="14"><div class="empty"><span class="big">🗂️</span>No leads match. Try clearing filters.</div></td></tr>'}
       </tbody></table></div>${list.length > 500 ? '<p class="muted">Showing first 500 — use search or filters to narrow down.</p>' : ''}`;
   }
 
@@ -1088,7 +1171,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
           </div>
           <label class="f"><span>Call status</span>${chips('callStatus', S2.callStatuses, raw.callStatus, tcEdit)}</label>
           <label class="f"><span>Lead temperature</span>${chips('temp', S2.temps, raw.temp, tcEdit, true)}</label>
-          <label class="f"><span>Telecaller remark</span><input class="in" data-k="tcRemark" value="${esc(raw.tcRemark)}" ${dis(tcEdit)} placeholder="e.g. wants hostel info, call after 6 pm"></label>
+          <div class="two"><label class="f"><span>Telecaller remark</span><input class="in" data-k="tcRemark" value="${esc(raw.tcRemark)}" ${dis(tcEdit)} placeholder="e.g. wants hostel info, call after 6 pm"></label>
+          <label class="f"><span>Source code</span><input class="in" data-k="source" value="${esc(raw.source)}" ${dis(tcEdit)} maxlength="40" placeholder="e.g. FB-NOV-26, Website, Walk-in"></label></div>
           <label class="f" style="margin-bottom:0"><span>Hand over to counsellor ${raw.assignedOn ? '· since ' + fmt(raw.assignedOn) : ''}</span>
             <select class="in" data-k="counsellorId" ${dis(tcEdit)}><option value="">— Not yet —</option>${couns.map((u) => `<option value="${u.id}" ${u.id === raw.counsellorId ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
           ${id ? `<div class="muted" style="margin-top:8px;font-size:12.5px">Telecaller TAT: <b>${l.tcTat == null ? '—' : l.tcTat + ' day(s)'}</b> · SLA ${tatPill(l.tcSla)} (target ≤ ${S2.targets.telecallerTat} days)</div>` : ''}
@@ -1219,11 +1303,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     return setTop('Team & Access', `<button class="btn btn-red" data-act="new-user">＋ Create account</button>`) +
       `<div class="card" style="margin-bottom:16px"><h3>🌳 Who can do what</h3><div id="tree" class="tree"></div>
         <div class="grid g4" style="margin-top:12px;font-size:13px">
-          <div><b>Super Admin</b><br><span class="muted">Everything: all accounts, settings, targets, lists, backup, audit log.</span></div>
-          <div><b>Admission Manager</b><br><span class="muted">Creates telecaller & counsellor logins, sees all leads, reassigns, pushes notices, reports.</span></div>
+          <div><b>Super Admin</b><br><span class="muted">The only role that creates accounts. Settings, targets, lists, backup, audit log. The main admin's password changes only with the Seamedu OTP.</span></div>
+          <div><b>Admission Manager</b><br><span class="muted">Sees all leads, reassigns, pushes notices, reports, upload history. Cannot create accounts.</span></div>
           <div><b>Telecaller</b><br><span class="muted">Logs own calls, sets Hot/Warm/Cold, hands leads to a counsellor.</span></div>
           <div><b>Counsellor</b><br><span class="muted">Sees only leads given to them; does 3 follow-ups and closes the lead.</span></div></div></div>
-      <div class="card"><h3>All accounts <span class="sp"></span><small class="muted">You can create: ${can.map((r) => esc(D().roles[r].label)).join(', ')}</small></h3><div id="userTbl" class="empty">Loading…</div></div>`;
+      <div class="card"><h3>All accounts <span class="sp"></span><small class="muted">You can create: ${can.filter((r) => r !== 'admin' || me().owner).map((r) => esc(D().roles[r].label)).join(', ')}</small></h3><div id="userTbl" class="empty">Loading…</div></div>`;
   }
   async function loadTeam() {
     let users; try { users = await api('listUsers'); } catch (e) { return; }
@@ -1233,14 +1317,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     document.getElementById('tree').innerHTML = lvl(['admin'], 'Super Admin') + lvl(['manager'], 'Admission Managers') + lvl(['telecaller', 'counsellor'], 'Telecallers · Counsellors');
     document.getElementById('userTbl').className = '';
     document.getElementById('userTbl').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Mobile</th><th>Status</th><th>Created by</th><th>Last login</th><th></th></tr></thead><tbody>
-      ${users.map((u) => { const mine = me().role === 'admin' || can.includes(u.role); return `<tr><td><b>${esc(u.name)}</b>${u.mustChange ? ' <span class="pill pending">first login pending</span>' : ''}</td><td>${esc(u.username)}</td><td><span class="pill ${u.role === 'admin' ? 'hot' : u.role === 'manager' ? 'dark' : ''}">${esc(D().roles[u.role].label)}</span></td><td>${esc(u.phone || '—')}</td>
+      ${users.map((u) => { const mine = me().role === 'admin' && !u.owner && (u.role !== 'admin' || me().owner); return `<tr><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill hot">🛡️ Main admin</span>' : ''}${u.mustChange ? ' <span class="pill pending">first login pending</span>' : ''}${u.locked ? ' <span class="pill late">🔒 locked</span>' : ''}</td><td>${esc(u.username)}</td><td><span class="pill ${u.role === 'admin' ? 'hot' : u.role === 'manager' ? 'dark' : ''}">${esc(D().roles[u.role].label)}</span></td><td>${esc(u.phone || '—')}</td>
         <td>${u.active ? '<span class="pill ok">Active</span>' : '<span class="pill late">Inactive</span>'}</td><td>${esc(u.createdBy)}</td><td>${u.lastLogin ? fmtDT(u.lastLogin) : '—'}</td>
-        <td>${mine && u.id !== me().id ? `<button class="btn btn-ghost btn-sm" data-act="reset-pw" data-id="${u.id}">🔑 Reset</button> <button class="btn btn-ghost btn-sm" data-act="toggle-user" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>` : u.id === me().id ? '<button class="btn btn-ghost btn-sm" data-act="pw">Change my password</button>' : ''}</td></tr>`; }).join('')}
+        <td>${mine && u.id !== me().id ? `${u.locked ? `<button class="btn btn-ghost btn-sm" data-act="unlock-user" data-id="${u.id}">🔓 Unlock</button> ` : ''}<button class="btn btn-ghost btn-sm" data-act="reset-pw" data-id="${u.id}">🔑 Reset</button> <button class="btn btn-ghost btn-sm" data-act="toggle-user" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>` : u.id === me().id ? '<button class="btn btn-ghost btn-sm" data-act="pw">Change my password</button>' : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`;
   }
   const genPw = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, (x) => c[x % c.length]).join('').slice(0, 8) + '@' + (a[0] % 90 + 10); };
   function newUserModal() {
-    const can = D().roles[me().role].canCreate, pw = genPw();
+    const can = D().roles[me().role].canCreate.filter((r) => r !== 'admin' || me().owner), pw = genPw();
     modal(`<h2>＋ Create account</h2><p class="muted">Share the username and temporary password with the person. They must set their own password at first login.</p>
       <form id="uForm"><div class="two"><label class="f"><span>Full name</span><input class="in" name="name" required maxlength="60"></label>
       <label class="f"><span>Role</span><select class="in" name="role">${can.map((r) => `<option value="${r}" ${r === 'telecaller' ? 'selected' : ''}>${esc(D().roles[r].label)}</option>`).join('')}</select></label>
@@ -1258,7 +1342,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     });
   }
   function credModal(name, username, pw) {
-    const text = `Hi ${name}, your Admission Calling Hub login:\nLink: ${location.origin}${location.pathname}\nUsername: ${username}\nTemporary password: ${pw}\nPlease change it at first login.`;
+    const text = `Hi ${name}, your Seamedu Admission Calling Hub login:\nLink: ${location.origin}${location.pathname}\nUsername: ${username}\nTemporary password: ${pw}\nPlease change it at first login.`;
     modal(`<h2>✅ Account ready</h2><p>Send these details to <b>${esc(name)}</b>:</p><pre style="background:var(--bg);padding:14px;border-radius:12px;white-space:pre-wrap">${esc(text)}</pre>
       <div style="display:flex;gap:10px;justify-content:flex-end"><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">💬 Send on WhatsApp</a><button class="btn btn-dark" data-act="copy" data-text="${esc(text)}">Copy</button><button class="btn btn-red" data-act="close">Done</button></div>`);
   }
@@ -1273,7 +1357,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
         ${num('dailyCalls', 'Calls per telecaller / day')}${num('dailyConnected', 'Connected calls / day')}${num('dailyHot', 'Hot leads / day')}${num('workDays', 'Working days / week')}
         ${num('telecallerTat', 'Telecaller hand-over TAT (days)')}${num('counsellorTat', 'Counsellor TAT deadline (days)')}</div>
         <label class="f"><span>Follow-up targets (days after hand-over)</span><div class="three">${s.followups.map((v, i) => `<input class="in" type="number" min="0" data-fuo="${i}" value="${v}" title="Follow-up ${i + 1}">`).join('')}</div></label>
-        <div class="two"><label class="f"><span>Organisation name</span><input class="in" data-o="orgName" value="${esc(s.orgName)}"></label><label class="f"><span>Logo URL (https, white version)</span><input class="in" data-o="logoUrl" value="${esc(s.logoUrl)}"></label></div>
+        <div class="two"><label class="f"><span>Organisation name (Seamedu)</span><input class="in" data-o="orgName" value="${esc(s.orgName)}"></label><label class="f"><span>Logo URL (https, white version)</span><input class="in" data-o="logoUrl" value="${esc(s.logoUrl)}"></label></div>
         ${window.DemoAPI ? '' : '<a class="btn btn-ghost" href="/api/backup">⬇ Download full backup (JSON)</a>'}
         <button class="btn btn-ghost" data-act="pw">🔒 Change my password</button></div>
       <div class="card"><h3>📝 Drop-down lists <small class="muted">(one per line)</small></h3><div class="two">${ta('callStatuses', 'Call status')}${ta('temps', 'Lead temperature')}${ta('areas', 'Area of interest / course')}${ta('meetingStatuses', 'Meeting status (FU 2)')}</div>${ta('leadStatuses', 'Counsellor lead status')}</div></div>
@@ -1296,11 +1380,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   /* ---------------- EXCEL import / export ---------------- */
   function masterRows(list) {
     const H = ['Lead ID', 'Lead Date', 'Telecaller Name', 'Student Name', 'Contact Number', 'Call Status', 'Area of Interest', 'Lead Temperature', 'Assigned To (Counsellor)', 'Hand-over / Received Date', 'Telecaller TAT (Days)', 'Telecaller SLA',
-      'FU1 Tgt', 'FU1 Act', 'FU1 Remark', 'FU2 Tgt', 'FU2 Act', 'Meeting Status', 'FU2 Remark', 'FU3 Tgt', 'FU3 Act', 'FU3 Remark', 'Lead Status', 'Counsellor Remark', 'TAT Deadline', 'Completion Date', 'TAT Status', 'Delay Days', 'Telecaller Remark'];
+      'FU1 Tgt', 'FU1 Act', 'FU1 Remark', 'FU2 Tgt', 'FU2 Act', 'Meeting Status', 'FU2 Remark', 'FU3 Tgt', 'FU3 Act', 'FU3 Remark', 'Lead Status', 'Counsellor Remark', 'TAT Deadline', 'Completion Date', 'TAT Status', 'Delay Days', 'Telecaller Remark', 'Source Code'];
     return [H].concat(list.map((l) => [l.id, l.date, uname(l.telecallerId), l.studentName, l.phone, l.callStatus, l.area, l.temp, uname(l.counsellorId), l.assignedOn, l.tcTat == null ? '' : l.tcTat, l.tcSla,
-      l.fu[0].tgt, l.fu[0].act, l.fu[0].remark, l.fu[1].tgt, l.fu[1].act, l.fu[1].meeting, l.fu[1].remark, l.fu[2].tgt, l.fu[2].act, l.fu[2].remark, l.leadStatus, l.remark, l.tatDeadline, l.completedOn, l.cTat, l.delay, l.tcRemark]));
+      l.fu[0].tgt, l.fu[0].act, l.fu[0].remark, l.fu[1].tgt, l.fu[1].act, l.fu[1].meeting, l.fu[1].remark, l.fu[2].tgt, l.fu[2].act, l.fu[2].remark, l.leadStatus, l.remark, l.tatDeadline, l.completedOn, l.cTat, l.delay, l.tcRemark, l.source || '']));
   }
+  // Stops "formula injection": a cell typed as =HYPERLINK(...) is saved as plain text
+  const safeCell = (c) => (typeof c === 'string' && /^[=+\-@\t\r]/.test(c) ? "'" + c : c);
   function download(name, rowsBySheet) {
+    rowsBySheet = Object.fromEntries(Object.entries(rowsBySheet).map(([n, rows]) => [n, rows.map((r) => r.map(safeCell))]));
     if (window.XLSX) {
       const wb = XLSX.utils.book_new();
       Object.entries(rowsBySheet).forEach(([n, rows]) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = rows[0].map((h) => ({ wch: Math.max(10, String(h).length + 2) })); XLSX.utils.book_append_sheet(wb, ws, n.slice(0, 31)); });
@@ -1317,11 +1404,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       .concat(list.map((l) => [l.id, l.date, uname(l.telecallerId), l.studentName, l.phone, l.callStatus, l.area, l.temp, uname(l.counsellorId), l.assignedOn, l.tcTat == null ? '' : l.tcTat, l.tcSla]));
     const coun = [['Lead ID', 'Counsellor Name', 'Student Name', 'Contact Number', 'Lead Received Date', 'FU1 Tgt', 'FU1 Act', 'FU1 Remark', 'FU2 Tgt', 'FU2 Act', 'Meeting Status', 'FU2 Remark', 'FU3 Tgt', 'FU3 Act', 'FU3 Remark', 'Lead Status', 'Remark', 'TAT Deadline', 'Completion Date', 'TAT Status', 'Delay Days']]
       .concat(list.filter((l) => l.counsellorId).map((l) => [l.id, uname(l.counsellorId), l.studentName, l.phone, l.assignedOn, l.fu[0].tgt, l.fu[0].act, l.fu[0].remark, l.fu[1].tgt, l.fu[1].act, l.fu[1].meeting, l.fu[1].remark, l.fu[2].tgt, l.fu[2].act, l.fu[2].remark, l.leadStatus, l.remark, l.tatDeadline, l.completedOn, l.cTat, l.delay]));
-    download('Calling_Hub_Leads_' + D().today, { 'Master (Synced)': masterRows(list), 'Telecaller Tracker': tele, 'Counsellor Tracker': coun });
+    download('Seamedu_Calling_Hub_Leads_' + D().today, { 'Master (Synced)': masterRows(list), 'Telecaller Tracker': tele, 'Counsellor Tracker': coun });
   }
   function exportPerf() {
     const r = S.lastReport; if (!r) return;
-    download(`Weekly_Summary_${r.from}_to_${r.to}`, {
+    download(`Seamedu_Weekly_Summary_${r.from}_to_${r.to}`, {
       'Telecaller Summary': [['Telecaller', 'Leads Plan', 'Leads Act', '% Ach', 'Hot Plan', 'Hot Act', 'Connected Plan', 'Connected Act', 'TAT Plan', 'TAT Act', 'On-Time', 'Late', 'Compliance %', 'Handed Over']]
         .concat(r.tele.map((x) => [x.name, x.leadsPlan, x.leads, pct(x.leads, x.leadsPlan) + '%', x.hotPlan, x.hot, x.connPlan, x.conn, x.tatPlan, x.tat, x.onTime, x.late, Math.round(x.compliance * 100) + '%', x.handed])),
       'Counsellor Summary': [['Counsellor', 'Received', 'FU Done', 'FU Overdue', 'Meetings', 'Admissions', 'On Time', 'Late', 'Overdue', 'Pending', 'Delay Days']]
@@ -1331,11 +1418,13 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   }
   function importModal() {
     modal(`<h2>⬆ Upload leads from Excel</h2>
-      <p class="muted">Use your existing <b>Telecaller Tracker</b> sheet or the template. Columns read: Date, Telecaller Name, Student Name, Contact Number, Call Status, Area of Interest, Lead Status (Hot/Warm/Cold), Assigned To, Remark. Duplicate numbers are skipped.</p>
-      <input type="file" id="impFile" accept=".xlsx,.xls,.csv" class="in" style="margin:10px 0 16px">
+      <p class="muted">Use your existing <b>Telecaller Tracker</b> sheet or the Seamedu template. Columns read: Date, Telecaller Name, Student Name, Contact Number, Call Status, Area of Interest, Lead Status (Hot/Warm/Cold), Assigned To, Remark, Source Code. Duplicate numbers are skipped.</p>
+      <label class="f"><span>Source Code Name <b style="color:var(--red)">*</b></span><input class="in" id="impSource" maxlength="40" placeholder="e.g. FB-NOV-26, Website, Education-Fair-Pune" required></label>
+      <label class="f"><span>Excel sheet (.xlsx, .xls or .csv, up to 10 MB)</span><input type="file" id="impFile" accept=".xlsx,.xls,.csv" class="in" style="margin:0 0 6px"></label>
+      <p class="muted" style="font-size:12.5px">📧 The Seamedu main admin gets an email with the sheet attached after every upload.</p>
       <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn btn-ghost" data-act="template">⬇ Template</button><button class="btn btn-ghost" data-act="close">Cancel</button><button class="btn btn-red" data-act="do-import">Upload</button></div><div id="impOut"></div>`);
   }
-  const ALIASES = { date: ['date', 'lead date', 'lead received date & time', 'lead received date'], telecaller: ['telecaller name', 'telecaller'], studentName: ['student name', 'student', 'name'], phone: ['contact number', 'contact', 'phone', 'mobile', 'mobile number'], callStatus: ['call status'], area: ['area of interest', 'interest', 'course'], temp: ['lead status', 'lead temperature', 'temperature', 'temp'], counsellor: ['assigned to', 'counsellor', 'counsellor name', 'assigned to (counsellor)'], remark: ['remark', 'remarks', 'telecaller remark'] };
+  const ALIASES = { source: ['source code', 'source code name', 'source', 'lead source', 'campaign'], date: ['date', 'lead date', 'lead received date & time', 'lead received date'], telecaller: ['telecaller name', 'telecaller'], studentName: ['student name', 'student', 'name'], phone: ['contact number', 'contact', 'phone', 'mobile', 'mobile number'], callStatus: ['call status'], area: ['area of interest', 'interest', 'course'], temp: ['lead status', 'lead temperature', 'temperature', 'temp'], counsellor: ['assigned to', 'counsellor', 'counsellor name', 'assigned to (counsellor)'], remark: ['remark', 'remarks', 'telecaller remark'] };
   function parseCSV(text) {
     const rows = []; let row = [], cur = '', q = false;
     for (let i = 0; i < text.length; i++) { const c = text[i];
@@ -1345,7 +1434,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   }
   async function doImport() {
     const file = document.getElementById('impFile').files[0]; const out = document.getElementById('impOut');
+    const source = document.getElementById('impSource').value.trim();
+    if (!Core.cleanSource(source)) return toast('Enter the Source Code Name (2–40 letters/numbers)', true);
     if (!file) return toast('Choose a file first', true);
+    if (file.size > 10 * 1024 * 1024) return toast('The file must be smaller than 10 MB', true);
     let aoa;
     try {
       if (/\.csv$/i.test(file.name)) aoa = parseCSV(await file.text());
@@ -1361,14 +1453,25 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
     const head = aoa[hi].map((c) => String(c).trim().toLowerCase()), col = {};
     Object.entries(ALIASES).forEach(([k, names]) => { const i = head.findIndex((h) => names.includes(h)); if (i >= 0) col[k] = i; });
     const val = (r, k) => { if (col[k] == null) return ''; const v = r[col[k]]; if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`; return v; };
-    const rows = aoa.slice(hi + 1).map((r) => ({ date: val(r, 'date'), telecaller: val(r, 'telecaller'), studentName: val(r, 'studentName'), phone: String(val(r, 'phone') || ''), callStatus: val(r, 'callStatus'), area: val(r, 'area'), temp: val(r, 'temp'), counsellor: val(r, 'counsellor'), remark: val(r, 'remark') }))
+    const rows = aoa.slice(hi + 1).map((r) => ({ date: val(r, 'date'), telecaller: val(r, 'telecaller'), studentName: val(r, 'studentName'), phone: String(val(r, 'phone') || ''), callStatus: val(r, 'callStatus'), area: val(r, 'area'), temp: val(r, 'temp'), counsellor: val(r, 'counsellor'), remark: val(r, 'remark'), source: val(r, 'source') }))
       .filter((r) => r.phone || r.studentName);
     if (!rows.length) return toast('No filled rows found', true);
     try {
-      const res = await api('importLeads', { rows });
-      out.innerHTML = `<div class="sec" style="margin-top:14px"><b>✅ ${res.added} added · ${res.skipped} skipped</b>${res.problems.length ? `<ul style="font-size:12.5px;color:var(--muted)">${res.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>`;
+      const btn = document.querySelector('[data-act=do-import]'); if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
+      const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = no; fr.readAsDataURL(file); });
+      const res = await api('importLeads', { rows, source, fileName: file.name, file: window.DemoAPI ? undefined : { data } });
+      if (btn) { btn.disabled = false; btn.textContent = 'Upload'; }
+      out.innerHTML = `<div class="sec" style="margin-top:14px"><b>✅ ${res.added} added · ${res.skipped} skipped</b> <span class="muted">· source ${esc(res.upload.source)} · main admin will be emailed</span>${res.problems.length ? `<ul style="font-size:12.5px;color:var(--muted)">${res.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>`;
       S.data = await api('bootstrap');
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { const btn = document.querySelector('[data-act=do-import]'); if (btn) { btn.disabled = false; btn.textContent = 'Upload'; } toast(e.message, true); }
+  }
+  async function uploadsModal() {
+    let list; try { list = await api('listUploads'); } catch (e) { return toast(e.message, true); }
+    const admin = me().role === 'admin' && !window.DemoAPI;
+    modal(`<h2>🗂 Excel upload history</h2><p class="muted">Every sheet uploaded to the Seamedu hub, with its source code. ${admin ? 'Tap a file name to download the original.' : ''}</p>
+      <div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>When</th><th>By</th><th>Source code</th><th>File</th><th>Added</th><th>Skipped</th><th>Email</th></tr></thead><tbody>
+      ${list.map((u) => `<tr><td>${fmtDT(u.at)}</td><td>${esc(u.by)}</td><td><span class="pill">${esc(u.source)}</span></td><td>${admin && u.hasFile ? `<a href="/api/upload/${encodeURIComponent(u.id)}">${esc(u.fileName)}</a>` : esc(u.fileName)}</td><td>${u.added}</td><td>${u.skipped}</td><td>${u.mailed ? '<span class="pill ok">sent</span>' : '<span class="pill pending">not sent</span>'}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">No uploads yet.</div></td></tr>'}
+      </tbody></table></div><div style="text-align:right;margin-top:12px"><button class="btn btn-red" data-act="close">Close</button></div>`);
   }
 
   /* ---------------- overlays ---------------- */
@@ -1383,8 +1486,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   function showHelp() {
     store.set('sah_help_' + me().id, '1');
     const r = me().role;
-    const tip = { telecaller: 'Your job: log every call, mark Hot/Warm/Cold, and hand interested students to a counsellor quickly.', counsellor: 'Your job: open "Follow-ups" every morning, clear Overdue first, then Due today. Tap ✓ to mark done.', manager: 'Your job: watch Home and Performance, nudge people with overdue work, push notices, create team logins.', admin: 'You control everything: accounts, targets, drop-down lists and backups.' }[r];
-    modal(`<h2>How the Calling Hub works</h2><p class="muted">One lead = one record shared by telecaller and counsellor. No more two sheets.</p>
+    const tip = { telecaller: 'Your job: log every call, mark Hot/Warm/Cold, and hand interested students to a counsellor quickly.', counsellor: 'Your job: open "Follow-ups" every morning, clear Overdue first, then Due today. Tap ✓ to mark done.', manager: 'Your job: watch Home and Performance, nudge people with overdue work, push notices and check the upload history.', admin: 'You control everything: only you create accounts. Targets, drop-down lists, upload history and backups are here too.' }[r];
+    modal(`<h2>How the Seamedu Calling Hub works</h2><p class="muted">One lead = one record shared by telecaller and counsellor. No more two sheets.</p>
       <div class="steps"><div><b>1</b><strong>Telecaller calls</strong><br>Logs call status, interest and Hot / Warm / Cold.</div><div><b>2</b><strong>Hand over</strong><br>Picks a counsellor. The date is saved → telecaller TAT.</div>
       <div><b>3</b><strong>3 follow-ups</strong><br>Targets appear by themselves: +${D().settings.followups.join(', +')} days.</div><div><b>4</b><strong>Close</strong><br>FU 3 done or admission/lost → TAT ON TIME or LATE.</div></div>
       <div class="notice-bar" style="background:var(--bg);border-color:var(--line)"><span style="font-size:20px">💡</span><div>${esc(tip)}</div></div>
@@ -1419,7 +1522,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
       case 'export-perf': exportPerf(); break;
       case 'import': importModal(); break;
       case 'do-import': doImport(); break;
-      case 'template': download('Lead_Upload_Template', { 'Telecaller Tracker': [['Date', 'Telecaller Name', 'Student Name', 'Contact Number', 'Call Status', 'Area of Interest', 'Lead Status', 'Assigned To', 'Remark'], [D().today, D().users.find((u) => u.role === 'telecaller')?.name || 'Telecaller name', 'Student name', '9876543210', D().settings.callStatuses[0], D().settings.areas[0], 'Hot', '', '']] }); break;
+      case 'uploads': uploadsModal(); break;
+      case 'owner-reset': e.preventDefault(); ownerResetModal(); break;
+      case 'owner-send': { const f = document.getElementById('orForm'); if (!f.username.value.trim()) { toast('Enter the main admin username', true); break; } try { const r2 = await api('owner-reset/request', { username: f.username.value }); toast(r2.message || 'OTP sent'); } catch (x) { toast(x.message, true); } break; }
+      case 'send-otp': try { const r2 = await api('requestOwnerOtp'); toast(`OTP sent to ${r2.sentTo}${r2.demoOtp ? ' — demo OTP: ' + r2.demoOtp : ''}`); } catch (x) { toast(x.message, true); } break;
+      case 'unlock-user': try { await api('updateUser', { id, unlock: true }); toast('Account unlocked'); await refresh(); } catch (x) { toast(x.message, true); } break;
+      case 'template': download('Seamedu_Lead_Upload_Template', { 'Telecaller Tracker': [['Date', 'Telecaller Name', 'Student Name', 'Contact Number', 'Call Status', 'Area of Interest', 'Lead Status', 'Assigned To', 'Remark', 'Source Code'], [D().today, D().users.find((u) => u.role === 'telecaller')?.name || 'Telecaller name', 'Student name', '9876543210', D().settings.callStatuses[0], D().settings.areas[0], 'Hot', '', '', 'FB-NOV-26']] }); break;
       case 'perf-week': { const base = Core.addDays(D().today, +el.dataset.v); S.perf = Core.weekRange(base); renderView(); break; }
       case 'push': pushNoticeModal(); break;
       case 'read': try { await api('readNotice', { id }); const n = D().notices.find((x) => x.id === id); if (n) n.read = true; closeOverlay(); render(); } catch (x) { toast(x.message, true); } break;

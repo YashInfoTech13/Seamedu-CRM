@@ -23,37 +23,62 @@ The Super Admin can change all of these in **Settings**.
 ## Who can do what (hierarchy)
 
 ```
-Super Admin ──► creates Admins, Managers, Telecallers, Counsellors · settings · audit log · backup
-   └─ Admission Manager ──► creates Telecallers & Counsellors · sees all leads · reassigns · pushes notices · reports
-        ├─ Telecaller ──► sees ONLY own leads · logs calls · hands over to a counsellor
-        └─ Counsellor ──► sees ONLY leads given to them · 3 follow-ups · closes the lead
+Main Admin — Dr. Atul Kathole (protected, OTP to yashinfotech13@gmail.com)
+ └─ Super Admin ──► the ONLY role that creates accounts · settings · audit log · backups · upload files
+     └─ Admission Manager ──► sees all leads · reassigns · pushes notices · reports · upload history (cannot create accounts)
+          ├─ Telecaller ──► sees ONLY own leads · logs calls · uploads Excel · hands over to a counsellor
+          └─ Counsellor ──► sees ONLY leads given to them · 3 follow-ups · closes the lead
 ```
 
-## Security built in
-- Passwords are hashed with bcrypt and never stored as plain text.
-- Every new account must set its own password at first login. Passwords need 8+ characters with letters and numbers.
-- Sessions are kept on the server in httpOnly, SameSite=strict cookies (Secure in production) and expire after 10 hours.
-- After 10 wrong passwords, login is blocked for 15 minutes. The API is rate-limited too.
+## Seamedu security built in
+- **Main admin password = OTP only.** The main admin (Dr. Atul Kathole) can change or reset the password only with a 6-digit OTP emailed to **yashinfotech13@gmail.com**. This address is fixed in the code (`public/core.js → SEAMEDU_OWNER_EMAIL`). Nobody else can reset, deactivate or demote the main admin. The OTP lasts 10 minutes, works once, allows 5 tries, and a new one can be asked for once a minute. The owner also gets an email every time the password changes.
+- **Only the Super Admin creates accounts.** Only the main admin can create another Super Admin. There is no self sign-up.
+- Passwords are hashed with bcrypt. Every new account must set its own password at first login (8+ characters, letters and numbers, common passwords refused).
+- 10 wrong passwords lock that account for 15 minutes (the admin can unlock it). Login, OTP, upload and API calls are rate-limited.
+- Sessions live on the server in httpOnly, SameSite=strict, `__Host-` cookies (Secure in production), end after 10 hours or 2 hours idle, and are ended at once on password change, reset or deactivation.
+- API calls must carry the `X-Requested-With: Seamedu` header and come from the hub's own site (CSRF and Origin check). Helmet CSP, HSTS, frame blocking and no-store caching are on.
 - Every permission is checked **on the server**. A telecaller cannot open another telecaller's leads, and a counsellor cannot edit call details.
-- Duplicate phone numbers are blocked.
-- When someone is deactivated or their password is reset, they are logged out at once.
-- The page sends security headers (Helmet CSP, frame blocking), and API calls must carry a CSRF header.
-- An audit log records logins, account changes, imports and settings changes. The admin can download a backup, and the server also keeps one backup file per day.
+- Exported Excel files are protected against formula injection.
+
+## Background database (keeps the data safe)
+- The database is **encrypted on disk** with AES-256-GCM using `SEAMEDU_DB_KEY` (Render generates it for you). Never change or delete this key, or the data cannot be opened.
+- Every write is atomic (temp file → fsync → rename), so a crash never leaves a half-written file.
+- **Automatic backups** in the background: one every hour (last 48 kept) and one per day (last 90 kept), also encrypted. A background check every 15 minutes saves pending changes and re-reads the file.
+- If the main file is ever damaged, the server restores the newest good backup by itself.
+- The Super Admin can still download a full JSON backup from **Settings**.
+
+## Excel upload with Source Code Name
+**All Leads → ⬆ Upload Excel** (telecallers, managers and admins):
+1. Type the **Source Code Name**, for example `FB-NOV-26`, `Website` or `Education-Fair-Pune`. It is required.
+2. Choose the sheet (.xlsx, .xls or .csv, up to 10 MB) in the usual Telecaller Tracker format. Download the **Seamedu template** from the same window if needed. A `Source Code` column in the sheet, if present, overrides the name per row.
+3. Upload. Every lead is tagged with its source code. The original file is kept (encrypted) and the **main admin gets an email at yashinfotech13@gmail.com** with who uploaded, the source code, counts, and the sheet attached.
+
+Admins and managers see every upload in **All Leads → 🗂 Upload history**. The Super Admin can download the original file from there.
+
+## Email setup (needed for OTP and upload emails)
+Use a Gmail account to send the mails:
+1. Turn on 2-Step Verification for that Gmail account.
+2. Open Google Account → Security → **App passwords** and create one called "Seamedu Hub". Copy the 16-letter password.
+3. Set `SMTP_USER` = that Gmail address, `SMTP_PASS` = the app password, `MAIL_FROM` = the same address.
+
+Without email set up, the main admin cannot change the password and upload emails are not sent (the upload still works and shows "not sent" in the history).
 
 ## Run it on your computer
 ```bash
 npm install
 npm start            # open http://localhost:3000
 ```
-First login: **admin / Admin@1234**. You will be asked to change it right away.
-To choose your own first password, set it before the first start: `ADMIN_PASSWORD=YourStrong123 npm start`.
+First login: **admin** with `ADMIN_PASSWORD` (on your own computer the default is `Seamedu@Setup1`). You will be asked to set a new password with the OTP right away, so set the SMTP variables first:
+```bash
+ADMIN_PASSWORD=YourStrong123 SMTP_USER=you@gmail.com SMTP_PASS=yourapppassword MAIL_FROM=you@gmail.com npm start
+```
 
 ## Deploy online (pick one)
 
 **Option A: Render.com (easiest)**
-1. Push this folder to a GitHub repo. Keep it **private**, because it is the app with its data folder.
+1. Push this folder to a GitHub repo. The code has no passwords in it, so a public repo is fine; the data lives only on the server disk.
 2. On Render, choose New → Blueprint → select the repo. It reads `render.yaml`.
-3. Set `ADMIN_PASSWORD` when Render asks for it. Deploy.
+3. Fill in `ADMIN_PASSWORD`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` and `APP_URL` when Render asks. `SEAMEDU_DB_KEY` is generated by Render. Deploy.
 4. `render.yaml` attaches a 1 GB persistent disk (`/var/data`) so your data survives restarts. That needs the paid *Starter* plan, about $7/month. The free plan wipes data on every restart.
 
 **Option B: Hostinger VPS / any Linux server with Node 18+**
@@ -73,8 +98,12 @@ Put it behind HTTPS, for example with Nginx and a free Let's Encrypt certificate
 | `PORT` | 3000 | Port to listen on |
 | `NODE_ENV` | — | Set to `production` online (turns on Secure cookies) |
 | `DATA_DIR` | `./data` | Folder for `db.json` and daily backups |
-| `ADMIN_USER` / `ADMIN_PASSWORD` / `ADMIN_NAME` | admin / Admin@1234 / Super Admin | First Super Admin, created only on the very first start |
-| `SESSION_HOURS` | 10 | How long a login lasts |
+| `ADMIN_USER` / `ADMIN_PASSWORD` / `ADMIN_NAME` | admin / (required online) / Dr. Atul Kathole | The protected main admin, created only on the very first start |
+| `SEAMEDU_DB_KEY` | — | Encrypts the database and uploaded files on disk. Keep it forever. |
+| `SMTP_HOST` / `SMTP_PORT` | smtp.gmail.com / 465 | Mail server for OTP and upload emails |
+| `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | — | Gmail address + App Password that sends the mails |
+| `APP_URL` | — | Link to the hub, shown in emails |
+| `SESSION_HOURS` / `SESSION_IDLE_MINUTES` | 10 / 120 | How long a login lasts / idle logout |
 
 ## Bringing in your existing sheets
 **All Leads → ⬆ Upload Excel** accepts your current `TeleCaller_Calling.xlsx` as it is. It reads the *Telecaller Tracker* sheet: Date, Telecaller Name, Student Name, Contact Number, Call Status, Area of Interest, Lead Status (Hot/Warm/Cold), Assigned To. Create the telecaller and counsellor accounts first, so the names match.
@@ -82,7 +111,9 @@ Put it behind HTTPS, for example with Nginx and a free Let's Encrypt certificate
 
 ## Files
 ```
-server.js          secure Express server (logins, sessions, storage)
+server.js          secure Express server (logins, sessions, OTP, uploads, emails)
+lib/store.js       encrypted background database + automatic backups
+lib/mailer.js      Seamedu mailer (Gmail SMTP, no extra packages)
 public/core.js     all business rules (TAT, SLA, follow-ups, permissions, reports)
 public/app.js      the dashboard screens
 public/style.css   Seamedu black + red theme

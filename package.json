@@ -1,13 +1,13 @@
 {
   "name": "seamedu-calling-hub",
   "version": "1.0.0",
-  "description": "Seamedu Admission Calling Hub — telecaller + counsellor calling dashboard with role-based logins",
+  "description": "Seamedu Admission Calling Hub — Seamedu telecaller + counsellor calling dashboard with secure role-based logins, OTP-protected main admin, encrypted database and Excel uploads",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "build-demo": "node build-demo.js"
   },
-  "author": "",
+  "author": "Yash InfoTech for Seamedu",
   "license": "UNLICENSED",
   "dependencies": {
     "bcryptjs": "^3.0.3",

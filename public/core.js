@@ -1,5 +1,5 @@
 /* =====================================================================
-   Seamedu Admission Calling Hub — shared business logic
+   Seamedu Admission Calling Hub — shared business logic (Seamedu, Pune)
    One lead record = Telecaller Tracker + Counsellor Calling Tracker,
    synchronised. Used by the server (Node) and by the browser (demo).
    ===================================================================== */
@@ -9,9 +9,11 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Only the Super Admin creates accounts. Only the main admin (Seamedu owner) can create another Super Admin.
+  const SEAMEDU_OWNER_EMAIL = 'yashinfotech13@gmail.com';
   const ROLES = {
     admin:      { label: 'Super Admin',          rank: 4, canCreate: ['admin', 'manager', 'telecaller', 'counsellor'] },
-    manager:    { label: 'Admission Manager',    rank: 3, canCreate: ['telecaller', 'counsellor'] },
+    manager:    { label: 'Admission Manager',    rank: 3, canCreate: [] },
     telecaller: { label: 'Telecaller',           rank: 1, canCreate: [] },
     counsellor: { label: 'Counsellor',           rank: 1, canCreate: [] },
   };
@@ -25,8 +27,9 @@
       leads: [],
       notices: [],
       audit: [],
+      uploads: [],
       settings: {
-        orgName: 'Seamedu Admissions',
+        orgName: 'Seamedu School of Pro-Expressionism',
         logoUrl: 'https://www.seamedu.com/images/seamedu-white-logo.svg',
         callStatuses: ['Connected', 'Follow-up Scheduled', 'Ringing / No Answer', 'Busy / Callback', 'Not Interested', 'Invalid / Switch Off'],
         temps: ['Hot', 'Warm', 'Cold'],
@@ -76,15 +79,24 @@
   const str = (v, max = 300) => (v == null ? '' : String(v).trim().slice(0, max));
   const pick = (v, list) => (list.includes(v) ? v : '');
   const cleanPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; };
-  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  const publicUser = (u) => u && ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone || '', active: u.active, createdBy: u.createdBy || '', mustChange: !!u.mustChange, createdAt: u.createdAt, lastLogin: u.lastLogin || '' });
+  // Cryptographically random ids (Node 18+ and all modern browsers have globalThis.crypto)
+  const uid = () => {
+    const c = typeof globalThis !== 'undefined' && globalThis.crypto;
+    if (c && c.getRandomValues) { const a = new Uint8Array(10); c.getRandomValues(a); return Array.from(a, (x) => (x % 36).toString(36)).join(''); }
+    return Math.random().toString(36).slice(2, 12);
+  };
+  const publicUser = (u) => u && ({ id: u.id, username: u.username, name: u.name, role: u.role, owner: !!u.owner, phone: u.phone || '', active: u.active, createdBy: u.createdBy || '', mustChange: !!u.mustChange, createdAt: u.createdAt, lastLogin: u.lastLogin || '', locked: !!(u.lockedUntil && u.lockedUntil > Date.now()) });
+  const SOURCE_RE = /^[A-Za-z0-9][A-Za-z0-9 _\-\/.&]{1,39}$/;
+  const cleanSource = (v) => { const s2 = str(v, 40); return s2 && SOURCE_RE.test(s2) ? s2 : ''; };
   function log(db, user, action, detail) {
     db.audit.unshift({ at: nowISO(), by: user ? user.name : 'system', action, detail: str(detail, 300) });
     if (db.audit.length > 2000) db.audit.length = 2000;
   }
   function checkPassword(p) {
-    if (typeof p !== 'string' || p.length < 8 || !/[A-Za-z]/.test(p) || !/\d/.test(p))
-      fail('Password must be at least 8 characters with letters and numbers.');
+    if (typeof p !== 'string' || p.length < 8 || p.length > 128 || !/[A-Za-z]/.test(p) || !/\d/.test(p))
+      fail('Password must be 8–128 characters with letters and numbers.');
+    if (/^(password|seamedu|admin|welcome|qwerty)\d*[^A-Za-z0-9]*\d*$/i.test(p) || /^(admin@1234|demo@1234|seamedu@123)$/i.test(p))
+      fail('This password is too easy to guess. Choose another one.');
   }
 
   /* ---------- derived fields (the "synchronisation") ---------- */
@@ -159,6 +171,7 @@
       if (body.area !== undefined) set('area', pick(body.area, S.areas), 'Interest');
       if (body.temp !== undefined) set('temp', pick(body.temp, S.temps), 'Lead temperature');
       if (body.tcRemark !== undefined) set('tcRemark', str(body.tcRemark), 'Telecaller remark');
+      if (body.source !== undefined) set('source', cleanSource(body.source), 'Source code');
       if (body.counsellorId !== undefined && body.counsellorId !== lead.counsellorId) {
         const c = db.users.find((u) => u.id === body.counsellorId && u.role === 'counsellor' && u.active);
         if (body.counsellorId && !c) fail('Choose an active counsellor.');
@@ -272,26 +285,30 @@
       const users = db.users.map((u) => ({ id: u.id, name: u.name, role: u.role, active: u.active }));
       const notices = db.notices.filter((n) => !n.roles.length || n.roles.includes(user.role) || isBoss(user))
         .map((n) => Object.assign({}, n, { read: (n.readBy || []).includes(user.id), readBy: isBoss(user) ? (n.readBy || []).length : undefined }));
-      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES };
+      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL) };
     },
 
-    changePassword({ db, user, hash, verify }, b) {
+    changePassword({ db, user, hash, verify, checkOtp }, b) {
       if (!verify(String(b.old || ''), user.passHash)) fail('Current password is not correct.');
       checkPassword(b.new);
       if (b.new === b.old) fail('New password must be different.');
+      // The main admin password can only change with the OTP mailed to the Seamedu owner email
+      if (user.owner && !(checkOtp && checkOtp(user, b.otp))) fail(`Enter the valid OTP sent to ${maskEmail(SEAMEDU_OWNER_EMAIL)}.`, 403);
       user.passHash = hash(b.new); user.mustChange = false;
       log(db, user, 'Password changed', user.username);
       return { ok: true };
     },
 
     listUsers({ db, user }) {
-      require(isBoss(user));
+      require(user.role === 'admin', 'Only the Super Admin manages accounts.');
       return db.users.map(publicUser);
     },
 
     createUser({ db, user, hash, now }, b) {
       const role = String(b.role || '');
+      require(user.role === 'admin', 'Only the Super Admin can create new accounts.');
       require(ROLES[user.role].canCreate.includes(role), `${ROLES[user.role].label} cannot create ${role || 'this'} accounts.`);
+      require(role !== 'admin' || user.owner, 'Only the main admin can create another Super Admin.');
       const username = str(b.username, 40).toLowerCase();
       if (!/^[a-z0-9._-]{3,40}$/.test(username)) fail('Username: 3–40 letters, numbers, dot, dash or underscore.');
       if (db.users.some((u) => u.username === username)) fail('This username is already taken.');
@@ -304,7 +321,11 @@
 
     updateUser({ db, user, hash }, b) {
       const u = db.users.find((x) => x.id === b.id); if (!u) fail('Account not found.', 404);
-      require(user.role === 'admin' || ROLES[user.role].canCreate.includes(u.role), 'You can only manage accounts below your level.');
+      require(user.role === 'admin', 'Only the Super Admin manages accounts.');
+      // Main admin account is protected: nobody can reset, deactivate or change its role here
+      if (u.owner && (b.password || b.active !== undefined || b.role !== undefined)) fail(`The main admin account is protected. Its password changes only with the OTP sent to ${maskEmail(SEAMEDU_OWNER_EMAIL)}.`, 403);
+      if (u.owner && u.id !== user.id) fail('Only the main admin can edit the main admin account.', 403);
+      if (u.role === 'admin' && u.id !== user.id && !user.owner) fail('Only the main admin can manage other Super Admins.', 403);
       if (u.id === user.id && b.active === false) fail('You cannot deactivate your own account.');
       if (b.name !== undefined) u.name = str(b.name, 60) || u.name;
       if (b.phone !== undefined) u.phone = cleanPhone(b.phone);
@@ -314,9 +335,11 @@
       }
       if (b.role !== undefined && b.role !== u.role) {
         require(ROLES[user.role].canCreate.includes(b.role), 'You cannot give this role.');
+        require(b.role !== 'admin' || user.owner, 'Only the main admin can make someone a Super Admin.');
         log(db, user, 'Role changed', `${u.name}: ${u.role} → ${b.role}`); u.role = b.role;
       }
-      if (b.password) { checkPassword(b.password); u.passHash = hash(b.password); u.mustChange = true; log(db, user, 'Password reset', u.name); }
+      if (b.password) { checkPassword(b.password); u.passHash = hash(b.password); u.mustChange = true; u.failed = 0; u.lockedUntil = 0; log(db, user, 'Password reset', u.name); }
+      if (b.unlock) { u.failed = 0; u.lockedUntil = 0; log(db, user, 'Account unlocked', u.name); }
       return publicUser(u);
     },
 
@@ -357,8 +380,12 @@
     },
 
     importLeads({ db, user, now }, b) {
-      require(user.role === 'telecaller' || isBoss(user));
+      require(user.role === 'telecaller' || isBoss(user), 'Only telecallers, managers and admins can upload lead sheets.');
+      const source = cleanSource(b.source);
+      if (!source) fail('Enter the Source Code Name (2–40 letters/numbers, e.g. FB-NOV-26 or Website).');
       const rows = Array.isArray(b.rows) ? b.rows.slice(0, 5000) : [];
+      if (!rows.length) fail('The sheet has no filled rows.');
+      const fileName = str(b.fileName, 120).replace(/[^\w .()\-]/g, '_') || 'upload.xlsx';
       const byName = (n, role) => { n = String(n || '').trim().toLowerCase(); return n && db.users.find((u) => u.role === role && (u.name.toLowerCase() === n || u.username === n || u.name.toLowerCase().split(' ')[0] === n)); };
       let added = 0, skipped = 0; const problems = [];
       rows.forEach((r, i) => {
@@ -366,12 +393,20 @@
         if (!tc) { skipped++; problems.push(`Row ${i + 2}: telecaller "${r.telecaller || ''}" not found`); return; }
         const c = byName(r.counsellor, 'counsellor');
         try {
-          actions.saveLead({ db, user, now }, { telecallerId: tc.id, date: r.date, studentName: r.studentName, phone: r.phone, callStatus: r.callStatus, area: r.area, temp: r.temp, counsellorId: c ? c.id : undefined, assignedOn: r.assignedOn || undefined, tcRemark: r.remark });
+          actions.saveLead({ db, user, now }, { telecallerId: tc.id, date: r.date, studentName: r.studentName, phone: r.phone, callStatus: r.callStatus, area: r.area, temp: r.temp, counsellorId: c ? c.id : undefined, assignedOn: r.assignedOn || undefined, tcRemark: r.remark, source: cleanSource(r.source) || source });
           added++;
         } catch (e) { skipped++; if (problems.length < 30) problems.push(`Row ${i + 2}: ${e.message}`); }
       });
-      log(db, user, 'Bulk import', `${added} added, ${skipped} skipped`);
-      return { added, skipped, problems };
+      const up = { id: uid(), at: nowISO(now), by: user.name, byId: user.id, role: user.role, source, fileName, rows: rows.length, added, skipped, mailed: false, hasFile: false };
+      db.uploads = db.uploads || [];
+      db.uploads.unshift(up); if (db.uploads.length > 1000) db.uploads.length = 1000;
+      log(db, user, 'Excel uploaded', `${fileName} · source ${source} · ${added} added, ${skipped} skipped`);
+      return { added, skipped, problems, upload: up };
+    },
+
+    listUploads({ db, user }) {
+      require(isBoss(user), 'Only admin and managers can see upload history.');
+      return (db.uploads || []).slice(0, 300);
     },
 
     pushNotice({ db, user, now }, b) {
@@ -425,13 +460,25 @@
     return actions[name](ctx, body || {});
   }
 
+  // 10 wrong passwords → that account is locked for 15 minutes
+  const MAX_FAILS = 10, LOCK_MS = 15 * 60e3;
   function login(db, username, password, verify, now) {
+    const t = now || Date.now();
     const u = db.users.find((x) => x.username === String(username || '').trim().toLowerCase());
-    if (!u || !verify(String(password || ''), u.passHash)) fail('Wrong username or password.', 401);
+    if (u && u.lockedUntil && u.lockedUntil > t) { verify(String(password || ''), null); fail('Too many wrong passwords. This account is locked for 15 minutes.', 423); }
+    if (!u || !verify(String(password || ''), u ? u.passHash : null)) {
+      if (u) {
+        u.failed = (u.failed || 0) + 1;
+        if (u.failed >= MAX_FAILS) { u.lockedUntil = t + LOCK_MS; u.failed = 0; log(db, null, 'Account locked (wrong passwords)', u.username); }
+      }
+      fail('Wrong username or password.', 401);
+    }
     if (!u.active) fail('This account is deactivated. Contact your admin.', 403);
-    u.lastLogin = nowISO(now); log(db, u, 'Logged in', u.username);
+    u.failed = 0; u.lockedUntil = 0;
+    u.lastLogin = nowISO(t); log(db, u, 'Logged in', u.username);
     return u;
   }
+  function maskEmail(e) { const [a, d] = String(e).split('@'); return a.slice(0, 3) + '•••@' + d; }
 
-  return { ROLES, FINAL_STATUSES, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, checkPassword, uid, AppError };
+  return { ROLES, FINAL_STATUSES, SEAMEDU_OWNER_EMAIL, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, cleanSource, checkPassword, maskEmail, publicUser, uid, AppError };
 });

@@ -1,4 +1,5 @@
 /* Seamedu Admission Calling Hub — secure server
+   Seamedu School of Pro-Expressionism · admissions calling system
    Run:  npm install  →  npm start   (default http://localhost:3000)        */
 'use strict';
 const express = require('express');
@@ -7,56 +8,98 @@ const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 const Core = require('./public/core.js');
+const SeameduStore = require('./lib/store.js');
+const mailer = require('./lib/mailer.js');
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PROD = process.env.NODE_ENV === 'production';
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const SESSION_HOURS = Number(process.env.SESSION_HOURS || 10);
+const IDLE_MINUTES = Number(process.env.SESSION_IDLE_MINUTES || 120);
+// The main admin's OTP always goes to this address. It is fixed in code on purpose.
+const OWNER_EMAIL = Core.SEAMEDU_OWNER_EMAIL;
+const MAIL = mailer.config();
+const APP_URL = process.env.APP_URL || '';
 
-/* ---------- storage: one JSON file, atomic writes, daily backup ---------- */
-fs.mkdirSync(DATA_DIR, { recursive: true });
-let db;
-if (fs.existsSync(DB_FILE)) {
-  db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+/* ---------- secure background database ---------- */
+if (PROD && !process.env.SEAMEDU_DB_KEY) console.warn('\n  [seamedu] WARNING: SEAMEDU_DB_KEY is not set — the database is NOT encrypted on disk.\n');
+if (!mailer.isConfigured(MAIL)) console.warn('\n  [seamedu] WARNING: email (SMTP_USER / SMTP_PASS) is not set — OTP and upload emails cannot be sent.\n');
+const store = new SeameduStore({ dir: DATA_DIR, key: process.env.SEAMEDU_DB_KEY });
+let db = store.load();
+if (db) {
   const d = Core.defaults();
   db.settings = Object.assign(d.settings, db.settings || {});
-  ['users', 'leads', 'notices', 'audit'].forEach((k) => { db[k] = db[k] || []; });
+  ['users', 'leads', 'notices', 'audit', 'uploads'].forEach((k) => { db[k] = db[k] || []; });
+  // Older databases: the first Super Admin becomes the protected main admin
+  if (!db.users.some((u) => u.owner)) { const a = db.users.find((u) => u.role === 'admin'); if (a) a.owner = true; }
 } else {
   db = Core.defaults();
+  const pass = process.env.ADMIN_PASSWORD;
+  if (!pass && PROD) { console.error('\n  [seamedu] ADMIN_PASSWORD must be set for the first start in production.\n'); process.exit(1); }
   const user = (process.env.ADMIN_USER || 'admin').toLowerCase();
-  const pass = process.env.ADMIN_PASSWORD || 'Admin@1234';
-  db.users.push({ id: Core.uid(), username: user, name: process.env.ADMIN_NAME || 'Super Admin', role: 'admin', passHash: bcrypt.hashSync(pass, 12), active: true, mustChange: true, createdBy: 'system', createdAt: new Date().toISOString() });
-  console.log(`\n  First run: Super Admin created → username "${user}"  password "${pass}" (you must change it at first login)\n`);
+  db.users.push({ id: Core.uid(), username: user, name: process.env.ADMIN_NAME || 'Dr. Atul Kathole', role: 'admin', owner: true, passHash: bcrypt.hashSync(pass || 'Seamedu@Setup1', 12), active: true, mustChange: true, createdBy: 'Seamedu system', createdAt: new Date().toISOString() });
+  console.log(`\n  First run: Seamedu main admin created → username "${user}". Log in with ADMIN_PASSWORD${pass ? '' : ' (local default: Seamedu@Setup1)'}, then set a new password with the OTP sent to ${Core.maskEmail(OWNER_EMAIL)}.\n`);
 }
-let saveTimer = null;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = DB_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, DB_FILE);
-    const bk = path.join(DATA_DIR, `backup-${Core.todayIST()}.json`);
-    if (!fs.existsSync(bk)) fs.copyFileSync(DB_FILE, bk);
-  }, 300);
-}
+const save = () => store.save(db);
 save();
+store.startBackground(() => db, 15);
+const shutdown = () => { try { store.db = db; store.dirty = true; store.flush(); } finally { process.exit(0); } };
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
-/* ---------- sessions (server-side, random tokens) ---------- */
-const sessions = new Map(); // token -> { userId, exp }
-const COOKIE = 'sah_sid';
+/* ---------- sessions (server-side, random tokens, idle timeout) ---------- */
+const sessions = new Map(); // token -> { userId, exp, seen }
+const COOKIE = PROD ? '__Host-seamedu_sid' : 'seamedu_sid';
 function newSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { userId, exp: Date.now() + SESSION_HOURS * 3600e3 });
+  sessions.set(token, { userId, exp: Date.now() + SESSION_HOURS * 3600e3, seen: Date.now() });
   return token;
 }
-setInterval(() => { const n = Date.now(); for (const [k, s] of sessions) if (s.exp < n) sessions.delete(k); }, 600e3).unref();
+function getSession(req) {
+  const tok = req.cookies[COOKIE]; const s = tok && sessions.get(tok);
+  if (!s) return null;
+  if (s.exp < Date.now() || Date.now() - s.seen > IDLE_MINUTES * 60e3) { sessions.delete(tok); return null; }
+  s.seen = Date.now();
+  return s;
+}
+const endSessions = (userId, keepToken) => { for (const [k, v] of sessions) if (v.userId === userId && k !== keepToken) sessions.delete(k); };
+setInterval(() => { const n = Date.now(); for (const [k, s] of sessions) if (s.exp < n || n - s.seen > IDLE_MINUTES * 60e3) sessions.delete(k); }, 600e3).unref();
 
 const hash = (p) => bcrypt.hashSync(p, 12);
-const verify = (p, h) => !!h && bcrypt.compareSync(p, h);
+const DUMMY = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
+const verify = (p, h) => bcrypt.compareSync(String(p), h || DUMMY) && !!h; // same time whether the user exists or not
+
+/* ---------- OTP for the main admin (sent only to the Seamedu owner email) ---------- */
+let otp = null; // { hash, exp, tries, sentAt }
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+async function sendOwnerOtp(reason) {
+  if (otp && Date.now() - otp.sentAt < 60e3) throw new Core.AppError('An OTP was sent less than a minute ago. Please check the inbox.', 429);
+  const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+  await mailer.send(MAIL, {
+    to: OWNER_EMAIL,
+    subject: `Seamedu Calling Hub OTP: ${code}`,
+    text: `Seamedu Admission Calling Hub\n\nYour one-time password (OTP) is: ${code}\n\nPurpose: ${reason}\nIt is valid for 10 minutes and can be used once.\n\nIf you did not ask for this, someone may be trying to change the Seamedu main admin password. Do not share this code.\n\n— Seamedu Admission Calling Hub`,
+  });
+  otp = { hash: sha(code), exp: Date.now() + 10 * 60e3, tries: 0, sentAt: Date.now() };
+  db.audit.unshift({ at: new Date().toISOString(), by: 'Seamedu system', action: 'Main admin OTP sent', detail: reason });
+  save();
+}
+function checkOwnerOtp(user, code) {
+  if (!user || !user.owner || !otp || otp.exp < Date.now()) return false;
+  otp.tries += 1;
+  if (otp.tries > 5) { otp = null; return false; }
+  const ok = crypto.timingSafeEqual(Buffer.from(sha(String(code || '').trim())), Buffer.from(otp.hash));
+  if (ok) otp = null; // one use only
+  return ok;
+}
+
+/* ---------- email to the main admin ---------- */
+async function notifyOwner(subject, text, attachments) {
+  try { await mailer.send(MAIL, { to: OWNER_EMAIL, subject, text, attachments }); return true; }
+  catch (e) { console.error('[seamedu] email failed:', e.message); return false; }
+}
 
 /* ---------- app ---------- */
 const app = express();
@@ -71,29 +114,44 @@ app.use(helmet({
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       imgSrc: ["'self'", 'data:', 'https:'],
       connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
       frameAncestors: ["'none'"],
     },
   },
+  referrerPolicy: { policy: 'same-origin' },
+  hsts: PROD ? { maxAge: 31536000, includeSubDomains: true } : false,
 }));
-app.use(express.json({ limit: '5mb' }));
+app.use((req, res, next) => { res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()'); if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store'); next(); });
+app.use('/api/importLeads', express.json({ limit: '16mb' })); // Excel upload (file + rows)
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
 const cookieOpts = { httpOnly: true, sameSite: 'strict', secure: PROD, maxAge: SESSION_HOURS * 3600e3, path: '/' };
-const loginLimiter = rateLimit({ windowMs: 15 * 60e3, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many login attempts. Try again in 15 minutes.' } });
+const loginLimiter = rateLimit({ windowMs: 15 * 60e3, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many login attempts. Try again in 15 minutes.' } });
+const otpLimiter = rateLimit({ windowMs: 15 * 60e3, max: 6, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many OTP requests. Try again in 15 minutes.' } });
 const apiLimiter = rateLimit({ windowMs: 60e3, max: 300, standardHeaders: true, legacyHeaders: false });
+const uploadLimiter = rateLimit({ windowMs: 60 * 60e3, max: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many uploads this hour.' } });
 
-// Simple CSRF guard: API calls must come from our own page (custom header + same-site cookie)
+// CSRF guard: custom header + same-site cookie + the request must come from our own site
 function csrf(req, res, next) {
-  if (req.get('X-Requested-With') !== 'SAH') return res.status(403).json({ error: 'Blocked request.' });
+  if (req.get('X-Requested-With') !== 'Seamedu') return res.status(403).json({ error: 'Blocked request.' });
+  const origin = req.get('Origin');
+  if (origin) { try { if (new URL(origin).host !== req.get('host')) return res.status(403).json({ error: 'Blocked request.' }); } catch (e) { return res.status(403).json({ error: 'Blocked request.' }); } }
   next();
 }
+const fail = (res, e) => {
+  if (!(e instanceof Core.AppError)) console.error(e);
+  res.status(e.code || 500).json({ error: e instanceof Core.AppError ? e.message : 'Something went wrong.' });
+};
 
 app.post('/api/login', loginLimiter, csrf, (req, res) => {
   try {
     const u = Core.login(db, req.body.username, req.body.password, verify);
     save();
     res.cookie(COOKIE, newSession(u.id), cookieOpts).json({ ok: true });
-  } catch (e) { res.status(e.code || 400).json({ error: e.message }); }
+  } catch (e) { save(); fail(res, e); }
 });
 
 app.post('/api/logout', csrf, (req, res) => {
@@ -101,32 +159,113 @@ app.post('/api/logout', csrf, (req, res) => {
   res.clearCookie(COOKIE, { path: '/' }).json({ ok: true });
 });
 
-app.post('/api/:action', apiLimiter, csrf, (req, res) => {
-  const s = sessions.get(req.cookies[COOKIE]);
-  if (!s || s.exp < Date.now()) return res.status(401).json({ error: 'Session expired. Please log in again.' });
-  const user = db.users.find((u) => u.id === s.userId);
-  if (!user || !user.active) { sessions.delete(req.cookies[COOKIE]); return res.status(401).json({ error: 'Account not available.' }); }
+/* Main admin forgot password: OTP to the Seamedu owner email, no login needed */
+app.post('/api/owner-reset/request', otpLimiter, csrf, async (req, res) => {
+  const owner = db.users.find((u) => u.owner);
+  const asked = String(req.body.username || '').trim().toLowerCase();
   try {
-    const out = Core.run(req.params.action, { db, user, hash, verify }, req.body);
-    if (!['bootstrap', 'listUsers', 'audit', 'report', 'leaderboard'].includes(req.params.action)) save();
-    // When an admin deactivates someone or resets a password, end that person's sessions
-    if (req.params.action === 'updateUser' && (req.body.active === false || req.body.password)) {
-      for (const [k, v] of sessions) if (v.userId === req.body.id) sessions.delete(k);
-    }
-    res.json(out);
-  } catch (e) {
-    if (!(e instanceof Core.AppError)) console.error(e);
-    res.status(e.code || 500).json({ error: e instanceof Core.AppError ? e.message : 'Something went wrong.' });
-  }
+    if (owner && asked === owner.username) await sendOwnerOtp('Reset the main admin password (forgot password)');
+    res.json({ ok: true, message: `If this is the main admin account, an OTP has been sent to ${Core.maskEmail(OWNER_EMAIL)}.` });
+  } catch (e) { fail(res, e instanceof Core.AppError ? e : new Core.AppError('Could not send the OTP email. Check the server email settings.', 502)); }
+});
+app.post('/api/owner-reset/confirm', otpLimiter, csrf, (req, res) => {
+  const owner = db.users.find((u) => u.owner);
+  try {
+    if (!owner || String(req.body.username || '').trim().toLowerCase() !== owner.username) throw new Core.AppError('Wrong OTP or it has expired.', 403);
+    if (!checkOwnerOtp(owner, req.body.otp)) throw new Core.AppError('Wrong OTP or it has expired.', 403);
+    Core.checkPassword(req.body.new);
+    owner.passHash = hash(req.body.new); owner.mustChange = false; owner.failed = 0; owner.lockedUntil = 0;
+    endSessions(owner.id);
+    db.audit.unshift({ at: new Date().toISOString(), by: owner.name, action: 'Main admin password reset with OTP', detail: owner.username });
+    save();
+    notifyOwner('Seamedu Calling Hub: main admin password was reset', `The Seamedu main admin password was reset with an OTP at ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.\nIf this was not you, contact Yash InfoTech immediately.`);
+    res.json({ ok: true });
+  } catch (e) { fail(res, e); }
 });
 
-// Admin-only full backup download
+function auth(req, res) {
+  const s = getSession(req);
+  if (!s) { res.status(401).json({ error: 'Session expired. Please log in again.' }); return null; }
+  const user = db.users.find((u) => u.id === s.userId);
+  if (!user || !user.active) { sessions.delete(req.cookies[COOKIE]); res.status(401).json({ error: 'Account not available.' }); return null; }
+  return user;
+}
+
+/* Logged-in main admin asks for an OTP to change the password */
+app.post('/api/requestOwnerOtp', otpLimiter, csrf, async (req, res) => {
+  const user = auth(req, res); if (!user) return;
+  if (!user.owner) return res.status(403).json({ error: 'Only the main admin uses an OTP.' });
+  try { await sendOwnerOtp('Change the main admin password'); res.json({ ok: true, sentTo: Core.maskEmail(OWNER_EMAIL) }); }
+  catch (e) { fail(res, e instanceof Core.AppError ? e : new Core.AppError('Could not send the OTP email. Check the server email settings (SMTP).', 502)); }
+});
+
+/* Excel upload: keeps the original file (encrypted) and emails the main admin */
+const ALLOWED = { xlsx: [0x50, 0x4b], xls: [0xd0, 0xcf], csv: null };
+const MIME = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', csv: 'text/csv' };
+app.post('/api/importLeads', uploadLimiter, csrf, async (req, res) => {
+  const user = auth(req, res); if (!user) return;
+  try {
+    const b = req.body || {};
+    let fileBuf = null, ext = '';
+    if (b.file && b.file.data) {
+      ext = String(b.fileName || '').toLowerCase().split('.').pop();
+      if (!Object.prototype.hasOwnProperty.call(ALLOWED, ext)) throw new Core.AppError('Only .xlsx, .xls or .csv files can be uploaded.');
+      fileBuf = Buffer.from(String(b.file.data), 'base64');
+      if (!fileBuf.length || fileBuf.length > 10 * 1024 * 1024) throw new Core.AppError('The file must be smaller than 10 MB.');
+      const sig = ALLOWED[ext];
+      if (sig && !(fileBuf[0] === sig[0] && fileBuf[1] === sig[1])) throw new Core.AppError('This file is not a real Excel file.');
+      if (!sig && fileBuf.includes(0)) throw new Core.AppError('This file is not a real CSV file.');
+    }
+    const out = Core.run('importLeads', { db, user, hash, verify }, { rows: b.rows, source: b.source, fileName: b.fileName });
+    const up = db.uploads.find((u) => u.id === out.upload.id);
+    if (fileBuf) { store.saveUpload(up.id, fileBuf); up.hasFile = true; up.ext = ext; }
+    save();
+    res.json(out);
+    // Email to the main admin (in the background, after replying)
+    const when = new Date(up.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const text = `Seamedu Admission Calling Hub — new Excel upload\n\nUploaded by : ${user.name} (${Core.ROLES[user.role].label}, @${user.username})\nSource code : ${up.source}\nFile name   : ${up.fileName}\nWhen        : ${when} IST\nRows in file: ${up.rows}\nLeads added : ${up.added}\nSkipped     : ${up.skipped}${out.problems.length ? '\n\nFirst problems:\n- ' + out.problems.slice(0, 10).join('\n- ') : ''}\n\n${APP_URL ? 'Open the hub: ' + APP_URL + '\n' : ''}The original sheet is attached.\n— Seamedu Admission Calling Hub`;
+    const ok = await notifyOwner(`Seamedu Calling Hub: ${up.added} leads uploaded by ${user.name} (source ${up.source})`, text, fileBuf ? [{ filename: up.fileName, content: fileBuf, contentType: MIME[ext] }] : []);
+    up.mailed = ok;
+    db.audit.unshift({ at: new Date().toISOString(), by: 'Seamedu system', action: ok ? 'Upload email sent to main admin' : 'Upload email FAILED', detail: `${up.fileName} · ${up.source}` });
+    save();
+  } catch (e) { if (!res.headersSent) fail(res, e); else console.error(e); }
+});
+
+/* Admin downloads an original uploaded sheet */
+app.get('/api/upload/:id', (req, res) => {
+  const user = auth(req, res); if (!user) return;
+  if (user.role !== 'admin') return res.status(403).send('Forbidden');
+  const up = db.uploads.find((u) => u.id === req.params.id);
+  const buf = up && up.hasFile && store.readUpload(up.id);
+  if (!buf) return res.status(404).send('File not found');
+  res.setHeader('Content-Type', MIME[up.ext] || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="${up.fileName.replace(/[^\w .()-]/g, '_')}"`);
+  res.send(buf);
+});
+
+app.post('/api/:action', apiLimiter, csrf, (req, res) => {
+  const user = auth(req, res); if (!user) return;
+  try {
+    const out = Core.run(req.params.action, { db, user, hash, verify, checkOtp: checkOwnerOtp }, req.body);
+    if (!['bootstrap', 'listUsers', 'audit', 'report', 'leaderboard', 'listUploads'].includes(req.params.action)) save();
+    // Password changed → log out that person's other devices
+    if (req.params.action === 'changePassword') {
+      endSessions(user.id, req.cookies[COOKIE]);
+      if (user.owner) notifyOwner('Seamedu Calling Hub: main admin password changed', `The Seamedu main admin password was changed with an OTP at ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.`);
+    }
+    // Admin deactivated someone or reset a password → end that person's sessions
+    if (req.params.action === 'updateUser' && (req.body.active === false || req.body.password)) endSessions(req.body.id);
+    res.json(out);
+  } catch (e) { fail(res, e); }
+});
+
+// Admin-only full backup download (no password hashes)
 app.get('/api/backup', (req, res) => {
-  const s = sessions.get(req.cookies[COOKIE]);
-  const user = s && db.users.find((u) => u.id === s.userId);
-  if (!user || user.role !== 'admin') return res.status(403).send('Forbidden');
+  const user = auth(req, res); if (!user) return;
+  if (user.role !== 'admin') return res.status(403).send('Forbidden');
   const safe = Object.assign({}, db, { users: db.users.map((u) => Object.assign({}, u, { passHash: undefined })) });
-  res.setHeader('Content-Disposition', `attachment; filename="calling-hub-backup-${Core.todayIST()}.json"`);
+  db.audit.unshift({ at: new Date().toISOString(), by: user.name, action: 'Backup downloaded', detail: '' }); save();
+  res.setHeader('Content-Disposition', `attachment; filename="seamedu-calling-hub-backup-${Core.todayIST()}.json"`);
   res.json(safe);
 });
 

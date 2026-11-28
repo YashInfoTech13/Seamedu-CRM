@@ -1,10 +1,12 @@
+# Seamedu Admission Calling Hub — Render Blueprint
 services:
   - type: web
     name: seamedu-calling-hub
     runtime: node
     plan: starter
-    buildCommand: npm install
+    buildCommand: npm install --omit=dev
     startCommand: npm start
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
@@ -12,9 +14,25 @@ services:
         value: /var/data
       - key: ADMIN_USER
         value: admin
-      - key: ADMIN_PASSWORD
+      - key: ADMIN_NAME
+        value: Dr. Atul Kathole
+      - key: ADMIN_PASSWORD        # first login only; then change it with the OTP
+        sync: false
+      - key: SEAMEDU_DB_KEY        # encrypts the database on disk — never change or delete it
+        generateValue: true
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER             # Gmail address that sends the mails
+        sync: false
+      - key: SMTP_PASS             # Gmail App Password (16 letters), not the normal password
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: APP_URL               # e.g. https://seamedu-calling-hub.onrender.com (used in emails)
         sync: false
     disk:
-      name: hub-data
+      name: seamedu-hub-data
       mountPath: /var/data
       sizeGB: 1
