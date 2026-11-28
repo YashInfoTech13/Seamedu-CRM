@@ -242,3 +242,107 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 
 @media (max-width:860px){.hero:after{opacity:.35}}
 .side .brand small.pwr{margin-top:2px;color:#6f6f6f;text-transform:none;letter-spacing:0}
+
+/* ===================== Seamedu — header, popups and phone layout ===================== */
+.top .ttl{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:0}
+.top .tacts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.top .ticons{display:flex;gap:6px;align-items:center}
+.top .ticons .mob{display:none}
+.top .ticons .q{font:800 15px var(--head);color:var(--red)}
+.nav a .lbs{display:none}
+.modal{position:relative}
+.modal .mx{position:sticky;top:-8px;float:right;margin:-8px -8px 4px 10px;width:38px;height:38px;border-radius:50%;border:0;background:#f1efe9;color:#121212;font-size:16px;font-weight:700;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center}
+.modal .mx:hover{background:#e6e3dc}
+body.noscroll{overflow:hidden}
+
+@media (max-width:860px){
+  /* iPhone zooms the page when a text box is smaller than 16px — that made popups bigger than the screen */
+  input,select,textarea,.in,select.in,textarea.in{font-size:16px}
+  .filters .in{font-size:15px}
+
+  /* page header: title on the left, small icon buttons on the right, page buttons in their own row */
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px 8px;margin-bottom:16px}
+  .top .sp{display:none}
+  .top .ttl{flex-direction:column;align-items:flex-start;gap:2px;grid-column:1;grid-row:1}
+  .top h1{font-size:24px;line-height:1.15}
+  .top .date{font-size:12.5px}
+  .top .ticons{grid-column:2;grid-row:1}
+  .top .ticons .mob{display:inline-flex}
+  .top .ticons .btn{width:38px;height:38px;padding:0;justify-content:center;font-size:15px}
+  .top .ticons .lbl{display:none}
+  .top .tacts{grid-column:1/-1;grid-row:2}
+  .top .tacts>.btn,.top .tacts>select{flex:1 1 auto;justify-content:center}
+  .mobile-me{display:none!important}
+
+  /* bottom menu: one line labels, compact active state, safe area on iPhone */
+  .side{padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.18)}
+  .nav{display:flex;gap:0;width:100%;overflow-x:auto;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a{flex:1 0 62px;min-width:62px;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;line-height:1.1;padding:5px 2px;margin:0;border-radius:12px;white-space:nowrap;text-align:center}
+  .nav a .lb{display:none}.nav a .lbs{display:block}
+  .nav a .ic{width:auto;font-size:19px;line-height:1;padding:3px 12px;border-radius:10px}
+  .nav a.on{background:transparent;color:#fff;font-weight:700}
+  .nav a.on .ic{background:var(--red)}
+  .nav a .badge{position:absolute;top:0;right:calc(50% - 26px);margin:0;font-size:10px;padding:0 5px;line-height:16px}
+  .main{padding:14px 12px calc(92px + env(safe-area-inset-bottom))}
+
+  /* popups slide up from the bottom, fit the visible screen, always closable */
+  .overlay{height:100dvh}
+  .overlay.center{align-items:flex-end;padding:0}
+  .modal,.modal.wide{width:100%;max-height:calc(100dvh - 28px);border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));animation:sheet .22s ease-out;overscroll-behavior:contain}
+  .modal h2{font-size:19px;padding-right:6px}
+  .modal [style*="justify-content:flex-end"],.modal [style*="text-align:right"]{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:#fff;margin:12px -16px calc(-16px - env(safe-area-inset-bottom));padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:4;display:flex;gap:8px;flex-wrap:wrap}
+  .modal [style*="justify-content:flex-end"]>.btn,.modal [style*="text-align:right"]>.btn{flex:1 1 auto;justify-content:center}
+  .drawer{width:100%;height:100dvh}
+  .drawer-head{padding:14px 14px}
+  .drawer-body{padding:14px 12px 90px}
+  .drawer-foot{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .drawer-foot .btn{flex:1 1 auto;justify-content:center}
+
+  /* any two-column area stacks */
+  .main .grid[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+  .card{padding:14px}
+  .hero{padding:18px}
+  .hero .actions{margin-left:0;width:100%}
+  .hero .actions .btn{flex:1 1 auto;justify-content:center}
+  .filters .search{flex:1 1 100%;min-width:0}
+  .filters select.in{flex:1 1 45%;min-width:0}
+
+  /* wide numeric tables scroll sideways with the name column fixed */
+  .tbl td,.tbl th{padding:9px 10px}
+  .tbl:not(.cards) tbody td:first-child,.tbl:not(.cards) thead tr:first-child th:first-child{position:sticky;left:0;z-index:2;background:#fff}
+  .tbl:not(.cards) thead tr:first-child th:first-child{background:#faf9f6}
+
+  /* list tables become cards */
+  .tbl.cards thead{display:none}
+  .tbl.cards,.tbl.cards tbody{display:block;width:100%}
+  .tbl.cards tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .tbl.cards tr:last-child{border-bottom:0}
+  .tbl.cards td{display:block;border:0;padding:0;white-space:normal;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+  .tbl.cards td::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+  .tbl.cards td[data-l=""]::before{display:none}
+  .tbl.cards td:empty,.tbl.cards td[colspan]{grid-column:1/-1}
+  .tbl.cards td:empty{display:none}
+  .tbl.cards td:first-child{grid-column:1/-1;font-size:15px}
+  .tbl.cards td:first-child::before{display:none}
+  .tbl.leads td:nth-child(3){grid-column:1/-1;order:-1;font-size:16px;font-weight:700}
+  .tbl.leads td:nth-child(3)::before{display:none}
+  .tbl.leads td:first-child{grid-column:auto;font-size:13.5px}
+  .tbl.leads td:first-child::before{display:block}
+  .tbl.leads td:nth-child(12){display:none}
+  .tbl.cards tbody tr.click:hover td{background:transparent}
+  .tbl-wrap:has(.tbl.cards){max-height:none!important}
+
+  /* champions podium fits the screen */
+  .podium{gap:8px}
+  .podium div{width:auto}
+  .podium>div{width:31%;min-width:0}
+  .podium>div .blk{width:100%}
+  .podium>div .avatar{width:40px;height:40px}
+  .podium .nm{font-size:12px;overflow-wrap:anywhere}
+
+  .login-art h1{font-size:28px}
+  .toast{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));transform:none}
+}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.modal,.overlay,.drawer{animation:none!important}}

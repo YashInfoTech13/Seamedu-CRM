@@ -161,7 +161,7 @@
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="brand">${logoHTML(true)}<small>Seamedu Admission Calling Hub</small><small class="pwr">Powered by Yash InfoTech</small></div>
-        <nav class="nav">${navItems().map(([k, ic, lb, b]) => `<a data-act="nav" data-v="${k}" class="${S.view === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}${b ? `<span class="badge">${b}</span>` : ''}</a>`).join('')}</nav>
+        <nav class="nav">${navItems().map(([k, ic, lb, b]) => `<a data-act="nav" data-v="${k}" class="${S.view === k ? 'on' : ''}"><span class="ic">${ic}</span><span class="lb">${lb}</span><span class="lbs">${{ leads: 'Leads', perf: 'Reports', champs: 'Champions', team: 'Team', follow: 'Follow-ups' }[k] || lb}</span>${b ? `<span class="badge">${b}</span>` : ''}</a>`).join('')}</nav>
         <div class="me"><div class="avatar">${esc(initials(m.name))}</div><div><b>${esc(m.name)}</b><small>${esc(D().roles[m.role].label)}</small></div>
           <button title="Log out" data-act="logout">⎋</button></div>
       </aside>
@@ -169,9 +169,8 @@
     fixLogos(); renderView();
   }
   function setTop(title, extra) {
-    return `<div class="top"><h1>${title}</h1><span class="date">${new Date(D().today + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span><span class="sp"></span>${extra || ''}
-      <span class="mobile-me" style="gap:6px"><button class="btn btn-ghost btn-sm" data-act="pw">🔒</button><button class="btn btn-ghost btn-sm" data-act="logout">Log out</button></span>
-      <button class="btn btn-ghost btn-sm" data-act="help">❔ How it works</button></div>`;
+    return `<div class="top"><div class="ttl"><h1>${title}</h1><span class="date">${new Date(D().today + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="sp"></span>${extra ? `<div class="tacts">${extra}</div>` : ''}
+      <div class="ticons"><button class="btn btn-ghost btn-sm mob" data-act="pw" aria-label="Change password" title="Change password">🔒</button><button class="btn btn-ghost btn-sm" data-act="help" aria-label="How it works" title="How it works"><b class="q">?</b><span class="lbl"> How it works</span></button><button class="btn btn-ghost btn-sm mob" data-act="logout" aria-label="Log out" title="Log out"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div></div>`;
   }
   function renderView() {
     const main = document.getElementById('main'); if (!main) return;
@@ -321,7 +320,7 @@
         ${Object.values(S.f).some((v) => v && v !== 'all') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
       </div>
       <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}</div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Source</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl cards leads"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Source</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
       ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td><td>${l.source ? `<span class="pill">${esc(l.source)}</span>` : '—'}</td>
         <td>${l.counsellorId ? esc(uname(l.counsellorId)) : '<span class="pill pending">Not assigned</span>'}</td>
         <td>${l.nextDue ? `<span class="pill ${l.nextDue.state === 'overdue' ? 'late' : l.nextDue.state === 'today' ? 'dark' : ''}">FU${l.next + 1} · ${fmt(l.nextDue.tgt)}</span>` : l.completedOn ? '<span class="pill ok">Completed</span>' : '—'}</td>
@@ -435,7 +434,7 @@
       ${r.tele.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.active ? '' : ' <small class="muted">(inactive)</small>'}</td><td class="num">${x.leadsPlan}</td><td class="num">${x.leads}</td><td>${p(x.leads, x.leadsPlan)}</td><td class="num">${x.hotPlan}</td><td class="num">${x.hot}</td><td class="num">${x.connPlan}</td><td class="num">${x.conn}</td><td class="num">${x.tatPlan}</td><td class="num">${x.tat}</td><td class="num">${x.onTime}</td><td class="num">${x.late}</td><td>${x.onTime + x.late ? p(x.onTime, x.onTime + x.late) : '—'}</td><td class="num">${x.handed}</td></tr>`).join('') || '<tr><td colspan="14" class="empty">No telecallers yet.</td></tr>'}
       </tbody></table></div></div>
       <div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
-      <div class="card"><h3>🎓 Counsellor TAT summary</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Counsellor</th><th class="num">Received</th><th class="num">FU done</th><th class="num">FU overdue</th><th class="num">Meetings</th><th class="num">Admissions</th><th class="num">On time</th><th class="num">Late</th><th class="num">Overdue</th><th class="num">Delay days</th></tr></thead><tbody>
+      <div class="card"><h3>🎓 Counsellor TAT summary</h3><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Counsellor</th><th class="num">Received</th><th class="num">FU done</th><th class="num">FU overdue</th><th class="num">Meetings</th><th class="num">Admissions</th><th class="num">On time</th><th class="num">Late</th><th class="num">Overdue</th><th class="num">Delay days</th></tr></thead><tbody>
         ${r.coun.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${c.received}</td><td class="num">${c.fuDone}</td><td class="num">${c.fuDue ? `<span class="pill late">${c.fuDue}</span>` : 0}</td><td class="num">${c.meetings}</td><td class="num"><b>${c.admissions}</b></td><td class="num">${c.onTime}</td><td class="num">${c.late}</td><td class="num">${c.overdue}</td><td class="num">${c.delay}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">No counsellors yet.</td></tr>'}
       </tbody></table></div></div>
       <div class="card"><h3>🔻 Funnel for this period</h3>${funnel(r.funnel)}</div></div>`;
@@ -503,7 +502,7 @@
     const lvl = (roles, cap) => { const us = users.filter((u) => roles.includes(u.role)); return us.length ? `<div class="lvl"><div class="cap">${cap}</div>${us.map((u) => `<div class="node ${u.active ? '' : 'off'}"><div class="avatar" style="${u.role === 'admin' ? '' : u.role === 'manager' ? 'background:var(--ink)' : 'background:#777'}">${esc(initials(u.name))}</div>${esc(u.name)}</div>`).join('')}</div>` : ''; };
     document.getElementById('tree').innerHTML = lvl(['admin'], 'Super Admin') + lvl(['manager'], 'Admission Managers') + lvl(['telecaller', 'counsellor'], 'Telecallers · Counsellors');
     document.getElementById('userTbl').className = '';
-    document.getElementById('userTbl').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Mobile</th><th>Status</th><th>Created by</th><th>Last login</th><th></th></tr></thead><tbody>
+    document.getElementById('userTbl').innerHTML = `<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Mobile</th><th>Status</th><th>Created by</th><th>Last login</th><th></th></tr></thead><tbody>
       ${users.map((u) => { const mine = me().role === 'admin' && !u.owner && (u.role !== 'admin' || me().owner); return `<tr><td><b>${esc(u.name)}</b>${u.owner ? ' <span class="pill hot">🛡️ Main admin</span>' : ''}${u.mustChange ? ' <span class="pill pending">first login pending</span>' : ''}${u.locked ? ' <span class="pill late">🔒 locked</span>' : ''}</td><td>${esc(u.username)}</td><td><span class="pill ${u.role === 'admin' ? 'hot' : u.role === 'manager' ? 'dark' : ''}">${esc(D().roles[u.role].label)}</span></td><td>${esc(u.phone || '—')}</td>
         <td>${u.active ? '<span class="pill ok">Active</span>' : '<span class="pill late">Inactive</span>'}</td><td>${esc(u.createdBy)}</td><td>${u.lastLogin ? fmtDT(u.lastLogin) : '—'}</td>
         <td>${mine && u.id !== me().id ? `${u.locked ? `<button class="btn btn-ghost btn-sm" data-act="unlock-user" data-id="${u.id}">🔓 Unlock</button> ` : ''}<button class="btn btn-ghost btn-sm" data-act="reset-pw" data-id="${u.id}">🔑 Reset</button> <button class="btn btn-ghost btn-sm" data-act="toggle-user" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>` : u.id === me().id ? '<button class="btn btn-ghost btn-sm" data-act="pw">Change my password</button>' : ''}</td></tr>`; }).join('')}
@@ -555,7 +554,7 @@
   async function loadAudit() {
     let a; try { a = await api('audit'); } catch (e) { return; }
     const el = document.getElementById('audit'); el.className = '';
-    el.innerHTML = `<div class="tbl-wrap" style="max-height:380px"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map((x) => `<tr><td>${fmtDT(x.at)}</td><td>${esc(x.by)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML = `<div class="tbl-wrap" style="max-height:380px"><table class="tbl cards"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map((x) => `<tr><td>${fmtDT(x.at)}</td><td>${esc(x.by)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   async function saveSettings() {
     const b = { targets: {}, followups: [] };
@@ -658,20 +657,28 @@
     let list; try { list = await api('listUploads'); } catch (e) { return toast(e.message, true); }
     const admin = me().role === 'admin' && !window.DemoAPI;
     modal(`<h2>🗂 Excel upload history</h2><p class="muted">Every sheet uploaded to the Seamedu hub, with its source code. ${admin ? 'Tap a file name to download the original.' : ''}</p>
-      <div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>When</th><th>By</th><th>Source code</th><th>File</th><th>Added</th><th>Skipped</th><th>Email</th></tr></thead><tbody>
+      <div class="tbl-wrap" style="max-height:420px"><table class="tbl cards"><thead><tr><th>When</th><th>By</th><th>Source code</th><th>File</th><th>Added</th><th>Skipped</th><th>Email</th></tr></thead><tbody>
       ${list.map((u) => `<tr><td>${fmtDT(u.at)}</td><td>${esc(u.by)}</td><td><span class="pill">${esc(u.source)}</span></td><td>${admin && u.hasFile ? `<a href="/api/upload/${encodeURIComponent(u.id)}">${esc(u.fileName)}</a>` : esc(u.fileName)}</td><td>${u.added}</td><td>${u.skipped}</td><td>${u.mailed ? '<span class="pill ok">sent</span>' : '<span class="pill pending">not sent</span>'}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">No uploads yet.</div></td></tr>'}
       </tbody></table></div><div style="text-align:right;margin-top:12px"><button class="btn btn-red" data-act="close">Close</button></div>`);
   }
 
   /* ---------------- overlays ---------------- */
+  // Phone card tables: each cell gets its column name as a label
+  new MutationObserver(() => {
+    document.querySelectorAll('table.cards').forEach((t) => {
+      const hs = [...(t.tHead ? t.tHead.rows[t.tHead.rows.length - 1].cells : [])].map((c) => c.textContent.trim());
+      t.querySelectorAll('tbody td:not([data-l])').forEach((c) => { c.dataset.l = c.colSpan > 1 ? '' : (hs[c.cellIndex] || ''); });
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+
   function overlay(inner, center) {
     closeOverlay();
-    const o = document.createElement('div'); o.className = 'overlay' + (center ? ' center' : ''); o.id = 'ovl'; o.innerHTML = inner;
+    const o = document.createElement('div'); o.className = 'overlay' + (center ? ' center' : ''); o.id = 'ovl'; o.innerHTML = inner; document.body.classList.add('noscroll');
     o.addEventListener('mousedown', (e) => { if (e.target === o) closeOverlay(); });
     document.body.appendChild(o);
   }
-  function modal(inner) { overlay(`<div class="modal">${inner}</div>`, true); }
-  function closeOverlay() { const o = document.getElementById('ovl'); if (o) { o.remove(); if (S.data && !me().mustChange && document.getElementById('main')) render(); } }
+  function modal(inner) { overlay(`<div class="modal" role="dialog" aria-modal="true"><button type="button" class="mx" data-act="close" aria-label="Close">✕</button>${inner}</div>`, true); }
+  function closeOverlay() { const o = document.getElementById('ovl'); document.body.classList.remove('noscroll'); if (o) { o.remove(); if (S.data && !me().mustChange && document.getElementById('main')) render(); } }
   function showHelp() {
     store.set('sah_help_' + me().id, '1');
     const r = me().role;
