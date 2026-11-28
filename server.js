@@ -295,7 +295,8 @@ app.get('/api/backup', (req, res) => {
   res.json(safe);
 });
 
-app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: PROD ? '1h' : 0 }));
+// Phones always check for the newest version (unchanged files are not downloaded again thanks to ETag)
+app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 openDatabase().then(() => {
