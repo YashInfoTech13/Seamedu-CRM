@@ -23,11 +23,15 @@ const OWNER_EMAIL = Core.SEAMEDU_OWNER_EMAIL;
 const MAIL = mailer.config();
 const APP_URL = process.env.APP_URL || '';
 
-/* ---------- secure background database ---------- */
+/* ---------- secure background database (Neon PostgreSQL or local folder) ---------- */
+const DATABASE_URL = process.env.DATABASE_URL || '';
+if (PROD && !DATABASE_URL) console.warn('\n  [seamedu] WARNING: DATABASE_URL (Neon) is not set — data is kept in a local folder and is LOST when a free server restarts.\n');
 if (PROD && !process.env.SEAMEDU_DB_KEY) console.warn('\n  [seamedu] WARNING: SEAMEDU_DB_KEY is not set — the database is NOT encrypted on disk.\n');
 if (!mailer.isConfigured(MAIL)) console.warn('\n  [seamedu] WARNING: email (SMTP_USER / SMTP_PASS) is not set — OTP and upload emails cannot be sent.\n');
-const store = new SeameduStore({ dir: DATA_DIR, key: process.env.SEAMEDU_DB_KEY });
-let db = store.load();
+const store = new SeameduStore({ dir: DATA_DIR, key: process.env.SEAMEDU_DB_KEY, databaseUrl: DATABASE_URL });
+let db;
+async function openDatabase() {
+db = await store.load();
 if (db) {
   const d = Core.defaults();
   db.settings = Object.assign(d.settings, db.settings || {});
@@ -39,33 +43,45 @@ if (db) {
   const pass = process.env.ADMIN_PASSWORD;
   if (!pass && PROD) { console.error('\n  [seamedu] ADMIN_PASSWORD must be set for the first start in production.\n'); process.exit(1); }
   const user = (process.env.ADMIN_USER || 'admin').toLowerCase();
-  db.users.push({ id: Core.uid(), username: user, name: process.env.ADMIN_NAME || 'Dr. Atul Kathole', role: 'admin', owner: true, passHash: bcrypt.hashSync(pass || 'Seamedu@Setup1', 12), active: true, mustChange: true, createdBy: 'Seamedu system', createdAt: new Date().toISOString() });
+  db.users.push({ id: Core.uid(), username: user, name: process.env.ADMIN_NAME || 'Seamedu Admin', role: 'admin', owner: true, passHash: bcrypt.hashSync(pass || 'Seamedu@Setup1', 12), active: true, mustChange: true, createdBy: 'Seamedu system', createdAt: new Date().toISOString() });
   console.log(`\n  First run: Seamedu main admin created → username "${user}". Log in with ADMIN_PASSWORD${pass ? '' : ' (local default: Seamedu@Setup1)'}, then set a new password with the OTP sent to ${Core.maskEmail(OWNER_EMAIL)}.\n`);
 }
+db.sessions = db.sessions || {};
+console.log(`  [seamedu] data stored in: ${store.where}${process.env.SEAMEDU_DB_KEY ? ' (encrypted)' : ''}`);
+}
 const save = () => store.save(db);
-save();
-store.startBackground(() => db, 15);
-const shutdown = () => { try { store.db = db; store.dirty = true; store.flush(); } finally { process.exit(0); } };
+const shutdown = async () => { try { store.db = db; await store.close(); } catch (e) { console.error(e.message); } finally { process.exit(0); } };
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 /* ---------- sessions (server-side, random tokens, idle timeout) ---------- */
-const sessions = new Map(); // token -> { userId, exp, seen }
+// Only a SHA-256 of each token is kept (in the encrypted database), so a stolen backup cannot log anyone in.
+// Sessions survive the free server sleeping/restarting.
 const COOKIE = PROD ? '__Host-seamedu_sid' : 'seamedu_sid';
+const tokHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const sessions = {
+  get: (tok) => tok && db.sessions[tokHash(tok)],
+  delete: (tok) => { if (tok && db.sessions[tokHash(tok)]) { delete db.sessions[tokHash(tok)]; save(); } },
+};
 function newSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { userId, exp: Date.now() + SESSION_HOURS * 3600e3, seen: Date.now() });
+  db.sessions[tokHash(token)] = { userId, exp: Date.now() + SESSION_HOURS * 3600e3, seen: Date.now() };
+  save();
   return token;
 }
 function getSession(req) {
-  const tok = req.cookies[COOKIE]; const s = tok && sessions.get(tok);
+  const tok = req.cookies[COOKIE]; const s = sessions.get(tok);
   if (!s) return null;
   if (s.exp < Date.now() || Date.now() - s.seen > IDLE_MINUTES * 60e3) { sessions.delete(tok); return null; }
-  s.seen = Date.now();
+  if (Date.now() - s.seen > 60e3) { s.seen = Date.now(); save(); } // save at most once a minute per session
   return s;
 }
-const endSessions = (userId, keepToken) => { for (const [k, v] of sessions) if (v.userId === userId && k !== keepToken) sessions.delete(k); };
-setInterval(() => { const n = Date.now(); for (const [k, s] of sessions) if (s.exp < n || n - s.seen > IDLE_MINUTES * 60e3) sessions.delete(k); }, 600e3).unref();
+const endSessions = (userId, keepToken) => {
+  const keep = keepToken && tokHash(keepToken);
+  for (const k of Object.keys(db.sessions)) if (db.sessions[k].userId === userId && k !== keep) delete db.sessions[k];
+  save();
+};
+setInterval(() => { if (!db) return; const n = Date.now(); let ch = false; for (const k of Object.keys(db.sessions)) { const s = db.sessions[k]; if (s.exp < n || n - s.seen > IDLE_MINUTES * 60e3) { delete db.sessions[k]; ch = true; } } if (ch) save(); }, 600e3).unref();
 
 const hash = (p) => bcrypt.hashSync(p, 12);
 const DUMMY = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
@@ -218,7 +234,7 @@ app.post('/api/importLeads', uploadLimiter, csrf, async (req, res) => {
     }
     const out = Core.run('importLeads', { db, user, hash, verify }, { rows: b.rows, source: b.source, fileName: b.fileName });
     const up = db.uploads.find((u) => u.id === out.upload.id);
-    if (fileBuf) { store.saveUpload(up.id, fileBuf); up.hasFile = true; up.ext = ext; }
+    if (fileBuf) { await store.saveUpload(up.id, fileBuf); up.hasFile = true; up.ext = ext; }
     save();
     res.json(out);
     // Email to the main admin (in the background, after replying)
@@ -232,11 +248,11 @@ app.post('/api/importLeads', uploadLimiter, csrf, async (req, res) => {
 });
 
 /* Admin downloads an original uploaded sheet */
-app.get('/api/upload/:id', (req, res) => {
+app.get('/api/upload/:id', async (req, res) => {
   const user = auth(req, res); if (!user) return;
   if (user.role !== 'admin') return res.status(403).send('Forbidden');
   const up = db.uploads.find((u) => u.id === req.params.id);
-  const buf = up && up.hasFile && store.readUpload(up.id);
+  const buf = up && up.hasFile && await store.readUpload(up.id).catch(() => null);
   if (!buf) return res.status(404).send('File not found');
   res.setHeader('Content-Type', MIME[up.ext] || 'application/octet-stream');
   res.setHeader('Content-Disposition', `attachment; filename="${up.fileName.replace(/[^\w .()-]/g, '_')}"`);
@@ -263,7 +279,7 @@ app.post('/api/:action', apiLimiter, csrf, (req, res) => {
 app.get('/api/backup', (req, res) => {
   const user = auth(req, res); if (!user) return;
   if (user.role !== 'admin') return res.status(403).send('Forbidden');
-  const safe = Object.assign({}, db, { users: db.users.map((u) => Object.assign({}, u, { passHash: undefined })) });
+  const safe = Object.assign({}, db, { sessions: undefined, users: db.users.map((u) => Object.assign({}, u, { passHash: undefined })) });
   db.audit.unshift({ at: new Date().toISOString(), by: user.name, action: 'Backup downloaded', detail: '' }); save();
   res.setHeader('Content-Disposition', `attachment; filename="seamedu-calling-hub-backup-${Core.todayIST()}.json"`);
   res.json(safe);
@@ -272,4 +288,8 @@ app.get('/api/backup', (req, res) => {
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: PROD ? '1h' : 0 }));
 app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-app.listen(PORT, () => console.log(`Seamedu Admission Calling Hub running on http://localhost:${PORT}`));
+openDatabase().then(() => {
+  save();
+  store.startBackground(() => db, 10);
+  app.listen(PORT, () => console.log(`Seamedu Admission Calling Hub running on http://localhost:${PORT}`));
+}).catch((e) => { console.error('\n  [seamedu] Could not open the database: ' + e.message + '\n'); process.exit(1); });

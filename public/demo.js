@@ -4,7 +4,7 @@
    instead of being emailed to the Seamedu owner, and no emails are sent. */
 (function () {
   'use strict';
-  const Core = window.Core, KEY = 'seamedu_demo_db_v2';
+  const Core = window.Core, KEY = 'seamedu_demo_db_v3';
   const hash = (p) => 'demo:' + p, verify = (p, h) => h === 'demo:' + p;
   let session = null, demoOtp = null;
   const checkOtp = (u, code) => { const ok = !!(u && u.owner && demoOtp && String(code || '').trim() === demoOtp); if (ok) demoOtp = null; return ok; };
@@ -13,7 +13,7 @@
   function seed() {
     const db = Core.defaults(), today = Core.todayIST(), pw = hash('Demo@1234');
     const mk = (username, name, role) => { const u = { id: Core.uid(), username, name, role, passHash: pw, active: true, mustChange: false, createdBy: 'system', createdAt: new Date().toISOString() }; db.users.push(u); return u; };
-    mk('admin', 'Dr. Atul Kathole', 'admin').owner = true;
+    mk('admin', 'Seamedu Admin', 'admin').owner = true;
     const mgr = mk('yashinfotech', 'Yash InfoTech', 'manager');
     const tcs = ['Anjali Kadam', 'Mahesh Chorghe', 'Krushna Musmade', 'Guarav Nirgule', 'Moazzam Mushtaque', 'Pooja Joshi', 'Shreyas Jagtap', 'Soni Rane']
       .map((n) => mk(n.split(' ')[0].toLowerCase(), n, 'telecaller'));
@@ -51,7 +51,7 @@
   persist();
 
   window.DemoAPI = {
-    accounts: [{ u: 'admin', label: 'Main Admin (Dr. Atul Kathole)' }, { u: 'yashinfotech', label: 'Manager (Yash InfoTech)' }, { u: 'mahesh', label: 'Telecaller' }, { u: 'sangita', label: 'Counsellor' }],
+    accounts: [{ u: 'admin', label: 'Main Admin (Seamedu Admin)' }, { u: 'yashinfotech', label: 'Manager (Yash InfoTech)' }, { u: 'mahesh', label: 'Telecaller' }, { u: 'sangita', label: 'Counsellor' }],
     async call(action, body) {
       await new Promise((r) => setTimeout(r, 60));
       try {

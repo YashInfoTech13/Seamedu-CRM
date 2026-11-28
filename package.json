@@ -1,7 +1,7 @@
 {
   "name": "seamedu-calling-hub",
   "version": "1.0.0",
-  "description": "Seamedu Admission Calling Hub — Seamedu telecaller + counsellor calling dashboard with secure role-based logins, OTP-protected main admin, encrypted database and Excel uploads",
+  "description": "Seamedu Admission Calling Hub — Seamedu telecaller + counsellor calling dashboard with secure role-based logins, OTP-protected main admin, encrypted Neon database and Excel uploads",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -14,7 +14,8 @@
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
-    "helmet": "^8.3.0"
+    "helmet": "^8.3.0",
+    "pg": "^8.13.1"
   },
   "engines": {
     "node": ">=18"
