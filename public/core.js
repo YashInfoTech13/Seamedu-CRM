@@ -282,11 +282,16 @@
   // ctx: { db, user, now, hash(pw), verify(pw, hash) }
   const actions = {
     bootstrap({ db, user, now, otpRequired }) {
+      const tdy = todayIST(now), wk = weekRange(tdy), lastWk = weekRange(addDays(wk.from, -1));
+      const pz = db.prize && db.prize.active ? db.prize : null;
+      const board = leaderboard(db, pz ? pz.from : wk.from, pz ? pz.to : wk.to, tdy).map((p) => ({ id: p.id, name: p.name, role: p.role, points: p.points }));
+      const lastTop = leaderboard(db, lastWk.from, lastWk.to, tdy).filter((p) => p.points > 0)[0];
+      const champ = { board: board.slice(0, 10), mine: board.findIndex((p) => p.id === user.id), myPts: (board.find((p) => p.id === user.id) || {}).points || 0, prize: pz, lastWeek: lastTop ? { name: lastTop.name, points: lastTop.points } : null, past: (db.pastPrizes || []).slice(0, 5) };
       const today = todayIST(now);
       const users = db.users.map((u) => ({ id: u.id, name: u.name, role: u.role, active: u.active }));
       const notices = db.notices.filter((n) => !n.roles.length || n.roles.includes(user.role) || isBoss(user))
         .map((n) => Object.assign({}, n, { read: (n.readBy || []).includes(user.id), readBy: isBoss(user) ? (n.readBy || []).length : undefined }));
-      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, sampleLoaded: user.role === 'admin' ? (db.sampleLoaded || '') : undefined, samplePassword: user.role === 'admin' ? SAMPLE_PASSWORD : undefined, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
+      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, champ, sampleLoaded: user.role === 'admin' ? (db.sampleLoaded || '') : undefined, samplePassword: user.role === 'admin' ? SAMPLE_PASSWORD : undefined, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
     },
 
     changePassword({ db, user, hash, verify, checkOtp, otpRequired }, b) {
@@ -463,6 +468,34 @@
       const today = todayIST(now), w = weekRange(today);
       return leaderboard(db, normDate(b && b.from) || w.from, normDate(b && b.to) || w.to, today);
     },
+
+    /* ---------- Seamedu prizes: the admin announces a prize for the top performers ---------- */
+    announcePrize({ db, user, now }, b) {
+      require(user.role === 'admin', 'Only the Super Admin can announce a prize.');
+      const title = str(b.title, 80); if (!title) fail('Give the prize contest a title, e.g. "Diwali Admission Drive".');
+      const today = todayIST(now), w = weekRange(today);
+      const from = normDate(b.from) || w.from, to = normDate(b.to) || w.to;
+      if (to < from) fail('The end date must be after the start date.');
+      const rewards = (Array.isArray(b.rewards) ? b.rewards : []).slice(0, 3).map((x) => str(x, 80));
+      if (!rewards[0]) fail('Write the prize for the winner (1st place).');
+      db.prize = { id: uid(), title, from, to, rewards, note: str(b.note, 300), by: user.name, at: nowISO(now), active: true };
+      const lines = rewards.map((r, i) => r ? `${['🥇 1st', '🥈 2nd', '🥉 3rd'][i]}: ${r}` : '').filter(Boolean).join(' · ');
+      const n = actions.pushNotice({ db, user, now }, { title: `🎁 Prize announced: ${title}`, body: `${lines}. Contest runs ${niceDate(from)} to ${niceDate(to)}.${db.prize.note ? ' ' + db.prize.note : ''} Top points win — see Champions.`, roles: ['telecaller', 'counsellor', 'manager'], priority: 'urgent' });
+      db.prize.noticeId = n.id;
+      log(db, user, 'Prize announced', `${title} (${from} – ${to})`);
+      return db.prize;
+    },
+    endPrize({ db, user, now }) {
+      require(user.role === 'admin', 'Only the Super Admin can end a prize.');
+      if (!db.prize) fail('No prize is running.');
+      const today = todayIST(now);
+      const lb = leaderboard(db, db.prize.from, db.prize.to, today).filter((p) => p.points > 0).slice(0, 3);
+      db.prize.active = false; db.prize.endedAt = nowISO(now); db.prize.winners = lb.map((p) => ({ name: p.name, role: p.role, points: p.points }));
+      db.pastPrizes = [db.prize].concat(db.pastPrizes || []).slice(0, 20);
+      log(db, user, 'Prize ended', `${db.prize.title}: ${lb.map((p) => p.name).join(', ') || 'no winners'}`);
+      const ended = db.prize; db.prize = null;
+      return ended;
+    },
   };
 
   /* ---------- Seamedu sample data (same as the demo) ----------
@@ -555,6 +588,7 @@
     u.lastLogin = nowISO(t); log(db, u, 'Logged in', u.username);
     return u;
   }
+  function niceDate(d) { const [y, m, dd] = String(d).split('-'); return `${+dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1]} ${y}`; }
   function maskEmail(e) { const [a, d] = String(e).split('@'); return a.slice(0, 3) + '•••@' + d; }
 
   return { ROLES, FINAL_STATUSES, SEAMEDU_OWNER_EMAIL, SAMPLE_PASSWORD, loadSample, removeSample, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, cleanSource, checkPassword, maskEmail, publicUser, uid, AppError };

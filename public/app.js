@@ -185,9 +185,32 @@
   async function refresh() { S.data = await api('bootstrap'); render(); }
 
   /* ---------------- HOME ---------------- */
+  // Champion highlight: leader of the week (or of the prize contest) + your own rank
+  const MEDAL = ['🥇', '🥈', '🥉'];
+  function champBanner() {
+    const c = D().champ; if (!c) return '';
+    const top = c.board.filter((p) => p.points > 0), lead = top[0];
+    const pz = c.prize, mine = c.mine, my = mine >= 0 ? mine + 1 : 0;
+    if (!lead && !pz) return '';
+    const days = pz ? Math.max(0, Core.diffDays(D().today, pz.to)) : 0;
+    let you = '';
+    if (my && (me().role === 'telecaller' || me().role === 'counsellor')) {
+      you = my === 1 ? '<b>You are #1 — defend the crown! 👑</b>' : `You are <b>#${my}</b> with ${c.myPts} pts${top[my - 2] ? ` · <b>${top[my - 2].points - c.myPts + 1} pts</b> to pass ${esc(top[my - 2].name.split(' ')[0])}` : ''}`;
+    }
+    return `<div class="champ-banner" data-act="nav" data-v="champs" role="button" tabindex="0">
+      <div class="cb-trophy">🏆</div>
+      <div class="cb-main">
+        <small>${pz ? `🎁 ${esc(pz.title)} · ${days ? days + ' day' + (days === 1 ? '' : 's') + ' left' : 'last day'}` : 'Champion of the week'}</small>
+        <div class="cb-name">${lead ? `${esc(lead.name)} <span>${lead.points} pts</span>` : 'Be the first to score!'}</div>
+        <div class="cb-podium">${top.slice(0, 3).map((p, i) => `<span>${MEDAL[i]} ${esc(p.name.split(' ')[0])} · ${p.points}</span>`).join('')}</div>
+        ${you ? `<div class="cb-you">${you}</div>` : ''}
+      </div>
+      ${pz ? `<div class="cb-prize"><small>Winner gets</small><b>${esc(pz.rewards[0])}</b></div>` : ''}
+      <span class="cb-go">›</span></div>`;
+  }
   function noticeStrip() {
     const n = D().notices.find((x) => !x.read);
-    return n ? `<div class="notice-bar"><span style="font-size:20px">📣</span><div style="flex:1"><b>${esc(n.title)}</b><div>${esc(n.body).slice(0, 180)}</div><small class="muted">From ${esc(n.by)} · ${fmtDT(n.at)}</small></div><button class="btn btn-ghost btn-sm" data-act="read" data-id="${n.id}">Got it ✓</button></div>` : '';
+    return n ? `<div class="notice-bar"><span style="font-size:20px">📣</span><div style="flex:1"><b>${esc(n.title)}</b><div>${esc(n.body.length > 170 ? n.body.slice(0, 170).replace(/\s+\S*$/, '') + '…' : n.body)}</div><small class="muted">From ${esc(n.by)} · ${fmtDT(n.at)}</small></div><button class="btn btn-ghost btn-sm" data-act="read" data-id="${n.id}">Got it ✓</button></div>` : '';
   }
   function viewHome() {
     const r = me().role, L = leads(), t = D().settings.targets, today = D().today;
@@ -199,7 +222,7 @@
       const callback = L.filter((l) => !l.counsellorId && ['Ringing / No Answer', 'Busy / Callback', 'Follow-up Scheduled'].includes(l.callStatus));
       body = `<div class="hero"><div><h2>${greet()}, ${first}!</h2><p>Your mission today: ${t.dailyCalls} calls · ${t.dailyConnected} connected · ${t.dailyHot} hot leads.</p></div>
           <div class="actions"><button class="btn btn-red" data-act="new">＋ Log a call</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button></div></div>
-        ${noticeStrip()}
+        ${noticeStrip()}${champBanner()}
         <div class="grid g2">
           <div class="card"><h3>🎯 Today's mission</h3><div class="ring-wrap">
             ${ring(td.length, t.dailyCalls, 'Calls logged')}${ring(td.filter((l) => l.callStatus === 'Connected').length, t.dailyConnected, 'Connected', 'var(--ink)')}${ring(td.filter((l) => l.temp === 'Hot').length, t.dailyHot, 'Hot leads', 'var(--warn)')}</div></div>
@@ -216,7 +239,7 @@
       const doneToday = L.reduce((s, l) => s + l.fu.filter((f) => f.act === today).length, 0);
       body = `<div class="hero"><div><h2>${greet()}, ${first}!</h2><p>${td.length} follow-ups due today${od.length ? ` · <b style="color:#fff">${od.length} overdue</b> — clear these first` : ' · nothing overdue 🎉'}</p></div>
           <div class="actions"><button class="btn btn-red" data-act="nav" data-v="follow">Open my follow-ups →</button></div></div>
-        ${noticeStrip()}
+        ${noticeStrip()}${champBanner()}
         <div class="grid g4" style="margin-bottom:16px">
           ${kpi('Leads with me', L.length, `${open.length} still open`, true)}
           ${kpi('Follow-ups done today', doneToday, 'keep the streak going')}
@@ -230,7 +253,7 @@
     } else {
       body = `<div class="hero"><div><h2>${greet()}, ${first}!</h2><p>Here is the whole admission team at a glance — calls, hand-overs, follow-ups and TAT.</p></div>
           <div class="actions"><button class="btn btn-red" data-act="push">📣 Push a notice</button><button class="btn btn-ghost" data-act="nav" data-v="team">＋ Create account</button></div></div>
-        ${noticeStrip()}<div id="bossHome"><div class="card empty">Loading team view…</div></div>`;
+        ${noticeStrip()}${champBanner()}<div id="bossHome"><div class="card empty">Loading team view…</div></div>`;
     }
     return setTop('Home') + body;
   }
@@ -298,10 +321,24 @@
       if (f.who && l.telecallerId !== f.who && l.counsellorId !== f.who) return false;
       if (f.stage === 'unassigned' && l.counsellorId) return false;
       if (f.stage === 'tc-overdue' && !(l.tcSla === 'OVERDUE' && (l.temp === 'Hot' || l.temp === 'Warm'))) return false;
-      if (f.range === 'today' && l.date !== today) return false;
-      if (f.range === 'week' && !(l.date >= w.from && l.date <= w.to)) return false;
+      const rg = rangeOf(f);
+      if (rg && !(l.date >= rg[0] && l.date <= rg[1])) return false;
       return true;
     }).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
+  }
+  // Date range for the leads filter: presets or a custom From–To
+  function rangeOf(f) {
+    const t = D().today, w = Core.weekRange(t), lw = Core.weekRange(Core.addDays(w.from, -1));
+    switch (f.range) {
+      case 'today': return [t, t];
+      case 'yesterday': { const y = Core.addDays(t, -1); return [y, y]; }
+      case 'week': return [w.from, w.to];
+      case 'lastweek': return [lw.from, lw.to];
+      case 'month': return [t.slice(0, 8) + '01', t];
+      case 'last30': return [Core.addDays(t, -29), t];
+      case 'custom': return [f.from || '0000-01-01', f.to || '9999-12-31'];
+      default: return null;
+    }
   }
   function viewLeads() {
     const S2 = D().settings, r = me().role, list = filtered();
@@ -312,14 +349,15 @@
       `${canAdd ? '<button class="btn btn-red" data-act="new">＋ New lead</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button>' : ''}${isBoss() ? '<button class="btn btn-ghost" data-act="uploads">🗂 Upload history</button>' : ''}<button class="btn btn-ghost" data-act="export">⬇ Excel</button>`) +
       `<div class="filters">
         <input class="in search" placeholder="🔍 Search name, number, ID, person, source…" data-f="q" value="${esc(S.f.q)}">
-        <select class="in" data-f="range"><option value="all" ${S.f.range === 'all' ? 'selected' : ''}>All dates</option><option value="today" ${S.f.range === 'today' ? 'selected' : ''}>Today</option><option value="week" ${S.f.range === 'week' ? 'selected' : ''}>This week</option></select>
+        <select class="in" data-f="range" aria-label="Date range">${[['all', 'All dates'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['lastweek', 'Last week'], ['month', 'This month'], ['last30', 'Last 30 days'], ['custom', '📅 Pick dates…']].map(([v, t]) => `<option value="${v}" ${S.f.range === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${S.f.range === 'custom' ? `<div class="drange"><label>From<input class="in" type="date" data-f="from" value="${esc(S.f.from || '')}" max="${D().today}"></label><span>→</span><label>To<input class="in" type="date" data-f="to" value="${esc(S.f.to || '')}" max="${D().today}"></label></div>` : ''}
         <select class="in" data-f="temp">${opt(S2.temps, S.f.temp, 'All temperatures')}</select>
         <select class="in" data-f="call">${opt(S2.callStatuses, S.f.call, 'All call status')}</select>
         <select class="in" data-f="tat">${opt(['ON TIME', 'PENDING', 'LATE', 'OVERDUE'], S.f.tat, 'All TAT status')}</select>
         ${isBoss() ? `<select class="in" data-f="who"><option value="">Everyone</option>${people.map((u) => `<option value="${u.id}" ${S.f.who === u.id ? 'selected' : ''}>${esc(u.name)} (${u.role === 'telecaller' ? 'TC' : 'C'})</option>`).join('')}</select>` : ''}
-        ${Object.values(S.f).some((v) => v && v !== 'all') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
+        ${Object.entries(S.f).some(([k, v]) => v && v !== 'all' && k !== 'fq') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
       </div>
-      <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}</div>
+      <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}${rangeOf(S.f) && S.f.range !== 'all' ? ` · ${rangeOf(S.f)[0].startsWith('0000') ? 'from the start' : fmt(rangeOf(S.f)[0])} – ${rangeOf(S.f)[1].startsWith('9999') ? 'today' : fmt(rangeOf(S.f)[1])}` : ''}</div>
       <div class="tbl-wrap"><table class="tbl cards leads"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Source</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
       ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td><td>${l.source ? `<span class="pill">${esc(l.source)}</span>` : '—'}</td>
         <td>${l.counsellorId ? esc(uname(l.counsellorId)) : '<span class="pill pending">Not assigned</span>'}</td>
@@ -398,7 +436,8 @@
 
   /* ---------------- FOLLOW-UPS (kanban) ---------------- */
   function viewFollow() {
-    const L = leads().filter((l) => l.nextDue);
+    const fq = (S.f.fq || '').trim().toLowerCase();
+    const L = leads().filter((l) => l.nextDue && (!fq || `${l.id} ${l.studentName} ${l.phone} ${uname(l.counsellorId)} ${uname(l.telecallerId)} ${l.area} ${l.source || ''}`.toLowerCase().includes(fq)));
     const col = (title, st, pillCls) => {
       const arr = L.filter((l) => l.nextDue.state === st).sort((a, b) => a.nextDue.tgt.localeCompare(b.nextDue.tgt));
       return `<div class="card col"><h3>${title}<span class="pill ${pillCls}">${arr.length}</span></h3>${arr.map((l) => `<div class="fcard ${st}" data-act="open" data-id="${l.id}">
@@ -406,7 +445,8 @@
         <div class="meta">${esc(l.id)} · FU${l.next + 1} target ${fmt(l.nextDue.tgt)}${isBoss() ? ' · ' + esc(uname(l.counsellorId)) : ''}${l.area ? ' · ' + esc(l.area) : ''}</div>
         <div class="acts">${callBtns(l.phone)}${(me().role === 'counsellor' || isBoss()) ? `<button class="btn btn-dark btn-sm" data-act="quick-fu" data-id="${l.id}" data-stop>✓ Mark FU${l.next + 1} done</button>` : ''}</div></div>`).join('') || '<div class="empty">Nothing here 🎉</div>'}</div>`;
     };
-    return setTop('Follow-ups') + `<p class="muted" style="margin-top:-12px">Each handed-over lead gets 3 follow-ups: +${D().settings.followups.join(', +')} days after it reaches the counsellor. TAT deadline = +${D().settings.targets.counsellorTat} days.</p>
+    return setTop('Follow-ups') + `<div class="intro"><span>🗓️</span><p>Every handed-over lead gets <b>3 follow-ups</b>: day +${D().settings.followups.join(', +')} after it reaches the counsellor. TAT deadline is day +${D().settings.targets.counsellorTat}.</p></div>
+      <div class="filters fsearch"><input class="in search" type="search" placeholder="🔍 Search student, number, ID, counsellor or telecaller…" data-f="fq" value="${esc(S.f.fq || '')}">${fq ? `<span class="muted">${L.length} match${L.length === 1 ? '' : 'es'}</span><button class="btn btn-ghost btn-sm" data-act="clear-fq">✕ Clear</button>` : ''}</div>
       <div class="kanban">${col('🚨 Overdue', 'overdue', 'late')}${col('📅 Due today', 'today', 'dark')}${col('🗓️ Coming up', 'upcoming', 'ok')}</div>`;
   }
   async function quickFu(id) {
@@ -441,17 +481,65 @@
   }
 
   /* ---------------- CHAMPIONS ---------------- */
+  function champRange() {
+    const t = D().today, w = Core.weekRange(t), lw = Core.weekRange(Core.addDays(w.from, -1)), pz = D().champ && D().champ.prize;
+    if (!S.cp) S.cp = pz ? 'prize' : 'week';
+    if (S.cp === 'prize' && !pz) S.cp = 'week';
+    return { prize: pz ? [pz.from, pz.to] : null, week: [w.from, w.to], last: [lw.from, lw.to], month: [t.slice(0, 8) + '01', t] }[S.cp];
+  }
   function viewChamps() {
-    return setTop('Champions of the week') + `<div class="grid g2"><div class="card"><div id="podium"></div><div id="lbList" class="empty">Loading…</div></div>
-      <div class="card"><h3>How to earn points</h3><div class="list">
-        ${[['📞', 'Connected call', 2], ['🔥', 'Hot lead found', 5], ['🤝', 'Lead handed to counsellor', 3], ['✅', 'Follow-up done on time', 4], ['🎓', 'Admission confirmed', 25]].map(([i, t, p]) => `<div class="row" style="cursor:default"><span style="font-size:20px">${i}</span><div class="who"><b>${t}</b></div><span class="pts">+${p}</span></div>`).join('')}
-      </div><p class="muted">Points reset every Monday. Top 3 are shown on everyone's dashboard — a little friendly competition 😉</p></div></div>`;
+    const c = D().champ || {}, pz = c.prize, admin = me().role === 'admin';
+    const days = pz ? Math.max(0, Core.diffDays(D().today, pz.to)) : 0;
+    const prizeCard = pz ? `<div class="prize-card">
+        <div class="pc-glow"></div>
+        <div class="pc-head"><span class="pc-badge">🎁 Prize contest</span><span class="pc-days">${days ? `⏳ ${days} day${days === 1 ? '' : 's'} left` : '⏳ Last day!'}</span></div>
+        <h2>${esc(pz.title)}</h2>
+        <p class="pc-dates">${fmt(pz.from)} – ${fmt(pz.to)} · top points win</p>
+        <div class="pc-rewards">${pz.rewards.map((r, i) => r ? `<div class="pc-r r${i + 1}"><span>${MEDAL[i]}</span><small>${['1st place', '2nd place', '3rd place'][i]}</small><b>${esc(r)}</b></div>` : '').join('')}</div>
+        ${pz.note ? `<p class="pc-note">${esc(pz.note)}</p>` : ''}
+        ${admin ? `<div class="pc-admin"><button class="btn btn-ghost btn-sm" data-act="prize-new">✏️ Change prize</button><button class="btn btn-dark btn-sm" data-act="prize-end">🏁 End & declare winners</button></div>` : ''}
+      </div>` : admin ? `<div class="prize-empty"><div><b>🎁 Motivate the team with a prize</b><p>Announce a reward for the top 3. Everyone gets a notice and sees it on their dashboard.</p></div><button class="btn btn-red" data-act="prize-new">🎁 Announce a prize</button></div>` : '';
+    const periods = [pz ? ['prize', '🎁 Contest'] : null, ['week', 'This week'], ['last', 'Last week'], ['month', 'This month']].filter(Boolean);
+    const past = (c.past || []).filter((p) => p.winners && p.winners.length);
+    return setTop('Champions') + prizeCard + `
+      <div class="seg">${periods.map(([v, t]) => `<button class="${S.cp === v ? 'on' : ''}" data-act="champ-period" data-v="${v}">${t}</button>`).join('')}</div>
+      <div class="grid champ-grid">
+        <div class="card stage-card"><div id="podium"><div class="empty">Loading…</div></div><div id="lbList"></div></div>
+        <div class="side-col">
+          ${c.lastWeek ? `<div class="card hof"><small>Last week's champion</small><div><span>👑</span><b>${esc(c.lastWeek.name)}</b></div><em>${c.lastWeek.points} pts</em></div>` : ''}
+          <div class="card"><h3>⚡ How to earn points</h3><div class="earn">
+            ${[['📞', 'Connected call', 2], ['🔥', 'Hot lead found', 5], ['🤝', 'Handed to counsellor', 3], ['✅', 'Follow-up done on time', 4], ['🎓', 'Admission confirmed', 25]].map(([i, t, p]) => `<div><span class="ei">${i}</span><b>${t}</b><em>+${p}</em></div>`).join('')}
+          </div><p class="muted small">Points count automatically from the work logged in the hub. Weekly points restart every Monday.</p></div>
+          ${past.length ? `<div class="card"><h3>🏅 Past prize winners</h3>${past.map((p) => `<div class="past"><b>${esc(p.title)}</b><small>${fmt(p.from)} – ${fmt(p.to)}</small><div>${p.winners.map((w, i) => `<span>${MEDAL[i]} ${esc(w.name)}</span>`).join('')}</div></div>`).join('')}</div>` : ''}
+        </div>
+      </div>`;
   }
   async function loadChamps() {
-    let lb; try { lb = await api('leaderboard', {}); } catch (e) { return; }
-    const top = lb.slice(0, 3), order = [top[1], top[0], top[2]];
-    document.getElementById('podium').innerHTML = top.length ? `<div class="podium">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}"><div class="avatar" style="margin:0 auto;${[2, 1, 3][i] === 1 ? 'background:var(--red)' : 'background:var(--ink)'}">${esc(initials(p.name))}</div><div class="nm">${esc(p.name)}</div><div class="blk">${p.points}</div></div>` : '<div></div>').join('')}</div>` : '';
-    const el = document.getElementById('lbList'); el.className = ''; el.innerHTML = lbRows(lb);
+    const rg = champRange(); let lb;
+    try { lb = await api('leaderboard', { from: rg[0], to: rg[1] }); } catch (e) { return; }
+    const pod = document.getElementById('podium'); if (!pod) return;
+    const top = lb.filter((p) => p.points > 0).slice(0, 3), order = [top[1], top[0], top[2]], max = Math.max(1, (lb[0] || {}).points || 1);
+    pod.innerHTML = top.length ? `<div class="podium">${order.map((p, i) => { const rank = [2, 1, 3][i]; return p ? `<div class="p${rank}">${rank === 1 ? '<div class="crown">👑</div>' : ''}<div class="pav">${esc(initials(p.name))}</div><div class="nm">${esc(p.name)}</div><small class="rl">${esc(D().roles[p.role].label)}</small><div class="blk"><span>${MEDAL[rank - 1]}</span><b>${p.points}</b><small>pts</small></div></div>` : '<div class="pempty"></div>'; }).join('')}</div>` : '<div class="empty"><span class="big">🏁</span>No points yet in this period — the race is open!</div>';
+    const el = document.getElementById('lbList');
+    el.innerHTML = `<div class="lb">${lb.map((p, i) => `<div class="lbr ${p.id === me().id ? 'me' : ''}"><span class="medal ${i < 3 && p.points ? 'm' + (i + 1) : ''}">${i + 1}</span><div class="who"><b>${esc(p.name)}${p.id === me().id ? ' <em>you</em>' : ''}</b><small>${esc(D().roles[p.role].label)}</small><div class="bar"><i style="width:${Math.round(p.points / max * 100)}%"></i></div></div><span class="pts">${p.points}</span></div>`).join('') || '<div class="empty">No telecallers or counsellors yet.</div>'}</div>`;
+  }
+  function prizeModal() {
+    const pz = (D().champ && D().champ.prize) || {}, w = Core.weekRange(D().today);
+    modal(`<h2>🎁 ${pz.title ? 'Change the prize' : 'Announce a prize'}</h2><p class="muted">The top 3 by points in these dates win. Everyone gets an urgent notice, and the prize shows on every dashboard.</p>
+      <form id="prizeForm">
+        <label class="f"><span>Contest title</span><input class="in" name="title" maxlength="80" required value="${esc(pz.title || '')}" placeholder="e.g. November Admission Drive"></label>
+        <div class="two"><label class="f"><span>From</span><input class="in" type="date" name="from" value="${esc(pz.from || w.from)}"></label><label class="f"><span>To</span><input class="in" type="date" name="to" value="${esc(pz.to || w.to)}"></label></div>
+        <label class="f"><span>🥇 Prize for 1st place *</span><input class="in" name="r0" maxlength="80" required value="${esc((pz.rewards || [])[0] || '')}" placeholder="e.g. Amazon voucher ₹2,000"></label>
+        <label class="f"><span>🥈 Prize for 2nd place</span><input class="in" name="r1" maxlength="80" value="${esc((pz.rewards || [])[1] || '')}" placeholder="e.g. ₹1,000 voucher"></label>
+        <label class="f"><span>🥉 Prize for 3rd place</span><input class="in" name="r2" maxlength="80" value="${esc((pz.rewards || [])[2] || '')}" placeholder="e.g. Movie tickets for two"></label>
+        <label class="f"><span>Message to the team (optional)</span><textarea class="in" name="note" maxlength="300" placeholder="e.g. Winners get their prize at the Monday meeting. Go team!">${esc(pz.note || '')}</textarea></label>
+        <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn btn-ghost" data-act="close">Cancel</button><button class="btn btn-red">🎉 Announce to everyone</button></div>
+      </form>`);
+    document.getElementById('prizeForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = new FormData(e.target);
+      try { await api('announcePrize', { title: f.get('title'), from: f.get('from'), to: f.get('to'), rewards: [f.get('r0'), f.get('r1'), f.get('r2')], note: f.get('note') }); closeOverlay(); S.cp = 'prize'; toast('Prize announced 🎉 Everyone has been notified'); await refresh(); }
+      catch (x) { toast(x.message, true); }
+    });
   }
 
   /* ---------------- NOTICES ---------------- */
@@ -711,13 +799,17 @@
       case 'save-lead': saveLead(id); break;
       case 'del-lead': if (confirmInline(el, 'Click again to delete')) { try { await api('deleteLead', { id }); closeOverlay(); toast('Lead deleted'); await refresh(); } catch (x) { toast(x.message, true); } } break;
       case 'quick-fu': quickFu(id); break;
-      case 'clear-f': S.f = { q: '', temp: '', call: '', tat: '', who: '', range: 'all', stage: '' }; renderView(); break;
+      case 'clear-f': S.f = { q: '', temp: '', call: '', tat: '', who: '', range: 'all', stage: '', from: '', to: '', fq: S.f.fq || '' }; renderView(); break;
       case 'filter-tat': S.f = Object.assign({}, S.f, { tat: el.dataset.v, stage: '' }); S.view = 'leads'; render(); break;
       case 'filter-tc': S.f = Object.assign({}, S.f, { tat: '', stage: 'tc-overdue' }); S.view = 'leads'; render(); break;
       case 'export': exportLeads(); break;
       case 'export-perf': exportPerf(); break;
       case 'import': importModal(); break;
       case 'do-import': doImport(); break;
+      case 'clear-fq': S.f.fq = ''; renderView(); break;
+      case 'prize-new': prizeModal(); break;
+      case 'prize-end': if (confirmInline(el, 'Click again to end & declare winners')) { try { const r2 = await api('endPrize'); toast(`Prize ended — winners: ${(r2.winners || []).map((w) => w.name).join(', ') || 'none'}`); await refresh(); } catch (x) { toast(x.message, true); } } break;
+      case 'champ-period': S.cp = el.dataset.v; renderView(); break;
       case 'uploads': uploadsModal(); break;
       case 'owner-reset': e.preventDefault(); ownerResetModal(); break;
       case 'owner-send': { const f = document.getElementById('orForm'); if (!f.username.value.trim()) { toast('Enter the main admin username', true); break; } try { const r2 = await api('owner-reset/request', { username: f.username.value }); toast(r2.message || 'OTP sent'); } catch (x) { toast(x.message, true); } break; }
@@ -746,11 +838,11 @@
   let qTimer;
   document.addEventListener('input', (e) => {
     const el = e.target;
-    if (el.dataset.f === 'q') { S.f.q = el.value; clearTimeout(qTimer); qTimer = setTimeout(() => { renderView(); const s = document.querySelector('[data-f=q]'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250); }
+    if (el.dataset.f === 'q' || el.dataset.f === 'fq') { const k = el.dataset.f; S.f[k] = el.value; clearTimeout(qTimer); qTimer = setTimeout(() => { renderView(); const s2 = document.querySelector(`[data-f=${k}]`); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 250); }
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.dataset.f && el.dataset.f !== 'q') { S.f[el.dataset.f] = el.value; renderView(); }
+    if (el.dataset.f && el.dataset.f !== 'q' && el.dataset.f !== 'fq') { S.f[el.dataset.f] = el.value; renderView(); }
     if (el.dataset.p) { S.perf[el.dataset.p] = el.value; loadPerf(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlay(); });

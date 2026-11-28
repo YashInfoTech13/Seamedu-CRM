@@ -57,6 +57,16 @@ Main Admin — Seamedu Admin (protected, OTP to yashinfotech13@gmail.com)
 
 Admins and managers see every upload in **All Leads → 🗂 Upload history**. The Super Admin can download the original file from there.
 
+## Champions and prizes
+- Points add up automatically from the work logged in the hub (connected call +2, hot lead +5, hand-over +3, follow-up on time +4, admission +25).
+- Every dashboard shows a gold **champion highlight**: who leads, the top 3, and for telecallers and counsellors their own rank and how many points they need to move up.
+- **Champions** page: podium, full leaderboard, last week's champion, and a switch for this week, last week or this month.
+- **Prizes (Super Admin only):** Champions → 🎁 Announce a prize. Give the contest a title, dates and prizes for 1st, 2nd and 3rd place. Everyone gets an urgent notice, and the prize shows on every dashboard with a countdown. **End & declare winners** records the top 3 under Past prize winners.
+
+## Finding leads fast
+- **All Leads:** date presets (today, yesterday, this week, last week, this month, last 30 days) or **📅 Pick dates…** for any From–To range.
+- **Follow-ups:** one search box filters Overdue, Due today and Coming up together (student, number, ID, counsellor, telecaller).
+
 ## Sample data
 **Settings → 🧪 Sample data → Load sample data** adds the same team and about 90 sample leads as the demo (8 telecallers, 2 counsellors, 1 manager, follow-ups, notices), including the L-1001 entry from the Seamedu sheets. All sample logins use the password `Sample@1234`. Every sample lead has source `SAMPLE`. **Remove all sample data** takes it away again and keeps real work. On a server, `SEAMEDU_SAMPLE_DATA=on` loads it once automatically at start.
 

@@ -346,3 +346,153 @@ body.noscroll{overflow:hidden}
 }
 @keyframes sheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.modal,.overlay,.drawer{animation:none!important}}
+
+/* ===================== Seamedu — champions, prizes, polish ===================== */
+:root{--gold:#f5b301;--gold2:#ffd965;--silver:#c9ccd3;--bronze:#d98c4a}
+h1,h2,h3,.hero h2{text-wrap:balance}
+p,small,.muted,.hero p{text-wrap:pretty}
+.small{font-size:12.5px}
+
+/* info strip used for page explanations */
+.intro{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:12px 14px;margin:-4px 0 14px;box-shadow:var(--shadow)}
+.intro>span{font-size:20px;line-height:1.2}
+.intro p{margin:0;color:#4a4843;line-height:1.5}
+
+/* date range + follow-up search */
+.drange{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:4px 10px}
+.drange label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.drange .in{border:0;padding:6px 4px;width:auto}
+.drange>span{color:var(--muted)}
+.fsearch .search{max-width:560px}
+
+/* champion highlight on dashboards */
+.champ-banner{position:relative;display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:16px 18px;border-radius:18px;cursor:pointer;overflow:hidden;color:#2a1d00;
+  background:linear-gradient(120deg,#fff6d6 0%,#ffe9a3 45%,#ffd35c 100%);border:1px solid #f1cf6b;box-shadow:0 8px 24px rgba(245,179,1,.22)}
+.champ-banner:before{content:"";position:absolute;right:-50px;top:-70px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.75),transparent 65%)}
+.champ-banner:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(245,179,1,.3)}
+.cb-trophy{flex:none;width:58px;height:58px;border-radius:16px;background:#121212;display:grid;place-items:center;font-size:30px;box-shadow:0 6px 14px rgba(0,0,0,.25);animation:bob 3s ease-in-out infinite}
+.cb-main{flex:1;min-width:0;position:relative}
+.cb-main small{display:block;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:#8a6200}
+.cb-name{font:800 22px/1.15 var(--head);letter-spacing:-.02em;margin:2px 0 6px}
+.cb-name span{font:700 14px var(--body);background:#121212;color:var(--gold2);border-radius:20px;padding:3px 10px;vertical-align:middle;margin-left:6px}
+.cb-podium{display:flex;flex-wrap:wrap;gap:6px}
+.cb-podium span{background:rgba(255,255,255,.7);border-radius:20px;padding:3px 10px;font-size:12.5px;font-weight:600}
+.cb-you{margin-top:8px;font-size:13px}
+.cb-prize{position:relative;flex:none;max-width:220px;background:#121212;color:#fff;border-radius:14px;padding:10px 14px;text-align:center}
+.cb-prize small{display:block;color:var(--gold2);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.cb-prize b{font:700 15px/1.25 var(--head)}
+.cb-go{position:relative;font-size:28px;color:#8a6200;line-height:1}
+@keyframes bob{50%{transform:translateY(-3px) rotate(-4deg)}}
+
+/* prize contest card */
+.prize-card{position:relative;overflow:hidden;border-radius:22px;padding:22px 24px;margin-bottom:16px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,#e4202a 0%,#7d0d13 38%,#121212 75%);box-shadow:0 18px 40px rgba(228,32,42,.25)}
+.pc-glow{position:absolute;right:-80px;top:-80px;width:280px;height:280px;border-radius:50%;border:46px solid rgba(255,211,92,.18)}
+.pc-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;position:relative}
+.pc-badge{background:var(--gold);color:#121212;font-weight:800;font-size:12px;border-radius:20px;padding:5px 12px;letter-spacing:.03em}
+.pc-days{background:rgba(255,255,255,.14);border-radius:20px;padding:5px 12px;font-size:12.5px;font-weight:600}
+.prize-card h2{position:relative;font-size:30px;margin:12px 0 2px;letter-spacing:-.02em}
+.pc-dates{position:relative;margin:0 0 16px;color:#f0c8ca}
+.pc-rewards{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pc-r{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.pc-r span{font-size:30px;line-height:1}
+.pc-r small{color:#f0c8ca;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:6px}
+.pc-r b{font:700 16px/1.3 var(--head)}
+.pc-r.r1{background:linear-gradient(140deg,rgba(255,211,92,.35),rgba(255,211,92,.08));border-color:rgba(255,211,92,.55)}
+.pc-note{position:relative;margin:14px 0 0;color:#f6dfe0;font-style:italic}
+.pc-admin{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.pc-admin .btn-ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}
+.prize-empty{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1.5px dashed #e8b4b6;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.prize-empty p{margin:4px 0 0;color:var(--muted)}
+
+/* period switch */
+.seg{display:inline-flex;gap:4px;background:#e9e6df;border-radius:12px;padding:4px;margin-bottom:14px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 14px;font-weight:600;cursor:pointer;color:#55534e}
+.seg button.on{background:#121212;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+/* champions layout, podium and leaderboard */
+.champ-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+.side-col{display:flex;flex-direction:column;gap:16px}
+.stage-card{background:linear-gradient(180deg,#fff 0%,#fff 55%,#fbf8f1 100%)}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:18px 0 20px}
+.podium>div{width:150px;min-width:0;text-align:center;display:flex;flex-direction:column;align-items:center}
+.podium div div{width:auto}
+.podium .crown{font-size:26px;line-height:1;margin-bottom:-6px;animation:bob 2.6s ease-in-out infinite}
+.podium .pav{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--head);color:#121212;background:#fff;border:4px solid var(--silver);box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.podium .p1 .pav{width:72px;height:72px;font-size:22px;border-color:var(--gold);background:#fff8de}
+.podium .p3 .pav{border-color:var(--bronze)}
+.podium .nm{font-weight:700;margin:8px 0 0;font-size:14px;line-height:1.2}
+.podium .rl{color:var(--muted);font-size:11.5px;margin-bottom:8px}
+.podium .blk{width:100%;border-radius:14px 14px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding-top:10px;color:#fff;background:linear-gradient(180deg,#3a3a3e,#121212)}
+.podium .blk span{font-size:24px;line-height:1}
+.podium .blk b{font:800 26px var(--head);line-height:1.1;margin-top:4px}
+.podium .blk small{font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.08em}
+.podium .p1 .blk{height:150px;background:linear-gradient(180deg,#ff4a52,#b8141d)}
+.podium .p2 .blk{height:115px}
+.podium .p3 .blk{height:92px}
+.podium .pempty{width:150px}
+.lb{display:flex;flex-direction:column}
+.lbr{display:flex;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:10px}
+.lbr:last-child{border-bottom:0}
+.lbr .who{flex:1;min-width:0}
+.lbr .who b{display:block}
+.lbr .who b em{font-style:normal;font-size:11px;background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+.lbr .who small{color:var(--muted)}
+.lbr .bar{height:6px;margin-top:6px}
+.lbr .bar i{background:linear-gradient(90deg,var(--red),#ff7a54)}
+.lbr.me{background:#fff4f3;border-bottom-color:transparent}
+.medal.m1{background:linear-gradient(140deg,var(--gold2),var(--gold))}.medal.m2{background:linear-gradient(140deg,#eef0f3,var(--silver))}.medal.m3{background:linear-gradient(140deg,#f3c49b,var(--bronze))}
+.hof{display:flex;flex-direction:column;gap:4px;background:#121212;color:#fff;border-color:#121212}
+.hof small{color:var(--gold2);text-transform:uppercase;letter-spacing:.06em;font-weight:700;font-size:11px}
+.hof div{display:flex;align-items:center;gap:10px;font:700 20px var(--head)}
+.hof div span{font-size:26px}
+.hof em{font-style:normal;color:#bdbdbd}
+.earn{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.earn div{display:flex;align-items:center;gap:12px;background:#faf9f6;border-radius:12px;padding:10px 12px}
+.earn .ei{width:34px;height:34px;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.earn b{flex:1;font-weight:600}
+.earn em{font-style:normal;font:800 16px var(--head);color:var(--red)}
+.past{padding:10px 0;border-bottom:1px solid var(--line)}.past:last-child{border:0}
+.past b{display:block}.past small{color:var(--muted)}
+.past div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.past div span{background:#faf9f6;border-radius:20px;padding:3px 10px;font-size:12.5px}
+
+@media (max-width:860px){
+  /* bottom menu: floating rounded bar */
+  .side{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));padding:6px;border-radius:22px;background:rgba(18,18,18,.96);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .nav a{flex:1 0 58px;min-width:58px;padding:4px 2px;color:#9d9d9d;font-weight:600;font-size:10.5px}
+  .nav a .ic{font-size:18px;padding:4px 14px;border-radius:12px;transition:.15s}
+  .nav a.on{color:#fff}
+  .nav a.on .ic{background:var(--red);box-shadow:0 4px 12px rgba(228,32,42,.45)}
+  .nav a .badge{top:-2px;right:calc(50% - 24px);background:var(--gold);color:#121212}
+  .main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+
+  .intro{margin-top:0}
+  .drange{flex:1 1 100%;justify-content:space-between}
+  .drange .in{flex:1;min-width:0}
+  .champ-banner{flex-wrap:wrap;padding:14px;gap:12px}
+  .cb-trophy{width:48px;height:48px;font-size:24px;border-radius:14px}
+  .cb-name{font-size:19px}
+  .cb-prize{max-width:none;width:100%;text-align:left;display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+  .cb-go{display:none}
+  .prize-card{padding:18px 16px;border-radius:18px}
+  .prize-card h2{font-size:24px}
+  .pc-rewards{grid-template-columns:1fr}
+  .pc-r{flex-direction:row;align-items:center;gap:12px}
+  .pc-r small{margin:0}
+  .pc-r b{margin-left:auto;text-align:right}
+  .seg{display:flex;width:100%}.seg button{flex:1;padding:8px 6px}
+  .champ-grid{grid-template-columns:minmax(0,1fr)}
+  .podium{gap:8px}
+  .podium>div,.podium .pempty{width:31%}
+  .podium .pav{width:46px;height:46px;font-size:15px}.podium .p1 .pav{width:56px;height:56px;font-size:18px}
+  .podium .nm{font-size:12.5px;overflow-wrap:anywhere}
+  .podium .p1 .blk{height:120px}.podium .p2 .blk{height:94px}.podium .p3 .blk{height:76px}
+  .podium .blk b{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){.cb-trophy,.podium .crown{animation:none}}
+@media (max-width:860px){
+  .drange{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding:6px 10px;gap:6px}
+  .drange label{flex-direction:column;align-items:stretch;gap:2px;font-size:10.5px;min-width:0}
+  .drange .in{width:100%;padding:4px 0;font-size:15px}
+  .drange>span{align-self:end;padding-bottom:6px}
+  .seg button{white-space:nowrap;font-size:13px;padding:8px 4px}
+}

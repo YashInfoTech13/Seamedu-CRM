@@ -349,6 +349,156 @@ body.noscroll{overflow:hidden}
 }
 @keyframes sheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.modal,.overlay,.drawer{animation:none!important}}
+
+/* ===================== Seamedu — champions, prizes, polish ===================== */
+:root{--gold:#f5b301;--gold2:#ffd965;--silver:#c9ccd3;--bronze:#d98c4a}
+h1,h2,h3,.hero h2{text-wrap:balance}
+p,small,.muted,.hero p{text-wrap:pretty}
+.small{font-size:12.5px}
+
+/* info strip used for page explanations */
+.intro{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:12px 14px;margin:-4px 0 14px;box-shadow:var(--shadow)}
+.intro>span{font-size:20px;line-height:1.2}
+.intro p{margin:0;color:#4a4843;line-height:1.5}
+
+/* date range + follow-up search */
+.drange{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:4px 10px}
+.drange label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.drange .in{border:0;padding:6px 4px;width:auto}
+.drange>span{color:var(--muted)}
+.fsearch .search{max-width:560px}
+
+/* champion highlight on dashboards */
+.champ-banner{position:relative;display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:16px 18px;border-radius:18px;cursor:pointer;overflow:hidden;color:#2a1d00;
+  background:linear-gradient(120deg,#fff6d6 0%,#ffe9a3 45%,#ffd35c 100%);border:1px solid #f1cf6b;box-shadow:0 8px 24px rgba(245,179,1,.22)}
+.champ-banner:before{content:"";position:absolute;right:-50px;top:-70px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.75),transparent 65%)}
+.champ-banner:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(245,179,1,.3)}
+.cb-trophy{flex:none;width:58px;height:58px;border-radius:16px;background:#121212;display:grid;place-items:center;font-size:30px;box-shadow:0 6px 14px rgba(0,0,0,.25);animation:bob 3s ease-in-out infinite}
+.cb-main{flex:1;min-width:0;position:relative}
+.cb-main small{display:block;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:#8a6200}
+.cb-name{font:800 22px/1.15 var(--head);letter-spacing:-.02em;margin:2px 0 6px}
+.cb-name span{font:700 14px var(--body);background:#121212;color:var(--gold2);border-radius:20px;padding:3px 10px;vertical-align:middle;margin-left:6px}
+.cb-podium{display:flex;flex-wrap:wrap;gap:6px}
+.cb-podium span{background:rgba(255,255,255,.7);border-radius:20px;padding:3px 10px;font-size:12.5px;font-weight:600}
+.cb-you{margin-top:8px;font-size:13px}
+.cb-prize{position:relative;flex:none;max-width:220px;background:#121212;color:#fff;border-radius:14px;padding:10px 14px;text-align:center}
+.cb-prize small{display:block;color:var(--gold2);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.cb-prize b{font:700 15px/1.25 var(--head)}
+.cb-go{position:relative;font-size:28px;color:#8a6200;line-height:1}
+@keyframes bob{50%{transform:translateY(-3px) rotate(-4deg)}}
+
+/* prize contest card */
+.prize-card{position:relative;overflow:hidden;border-radius:22px;padding:22px 24px;margin-bottom:16px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,#e4202a 0%,#7d0d13 38%,#121212 75%);box-shadow:0 18px 40px rgba(228,32,42,.25)}
+.pc-glow{position:absolute;right:-80px;top:-80px;width:280px;height:280px;border-radius:50%;border:46px solid rgba(255,211,92,.18)}
+.pc-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;position:relative}
+.pc-badge{background:var(--gold);color:#121212;font-weight:800;font-size:12px;border-radius:20px;padding:5px 12px;letter-spacing:.03em}
+.pc-days{background:rgba(255,255,255,.14);border-radius:20px;padding:5px 12px;font-size:12.5px;font-weight:600}
+.prize-card h2{position:relative;font-size:30px;margin:12px 0 2px;letter-spacing:-.02em}
+.pc-dates{position:relative;margin:0 0 16px;color:#f0c8ca}
+.pc-rewards{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pc-r{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.pc-r span{font-size:30px;line-height:1}
+.pc-r small{color:#f0c8ca;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:6px}
+.pc-r b{font:700 16px/1.3 var(--head)}
+.pc-r.r1{background:linear-gradient(140deg,rgba(255,211,92,.35),rgba(255,211,92,.08));border-color:rgba(255,211,92,.55)}
+.pc-note{position:relative;margin:14px 0 0;color:#f6dfe0;font-style:italic}
+.pc-admin{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.pc-admin .btn-ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}
+.prize-empty{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1.5px dashed #e8b4b6;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.prize-empty p{margin:4px 0 0;color:var(--muted)}
+
+/* period switch */
+.seg{display:inline-flex;gap:4px;background:#e9e6df;border-radius:12px;padding:4px;margin-bottom:14px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 14px;font-weight:600;cursor:pointer;color:#55534e}
+.seg button.on{background:#121212;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+/* champions layout, podium and leaderboard */
+.champ-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+.side-col{display:flex;flex-direction:column;gap:16px}
+.stage-card{background:linear-gradient(180deg,#fff 0%,#fff 55%,#fbf8f1 100%)}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:18px 0 20px}
+.podium>div{width:150px;min-width:0;text-align:center;display:flex;flex-direction:column;align-items:center}
+.podium div div{width:auto}
+.podium .crown{font-size:26px;line-height:1;margin-bottom:-6px;animation:bob 2.6s ease-in-out infinite}
+.podium .pav{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--head);color:#121212;background:#fff;border:4px solid var(--silver);box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.podium .p1 .pav{width:72px;height:72px;font-size:22px;border-color:var(--gold);background:#fff8de}
+.podium .p3 .pav{border-color:var(--bronze)}
+.podium .nm{font-weight:700;margin:8px 0 0;font-size:14px;line-height:1.2}
+.podium .rl{color:var(--muted);font-size:11.5px;margin-bottom:8px}
+.podium .blk{width:100%;border-radius:14px 14px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding-top:10px;color:#fff;background:linear-gradient(180deg,#3a3a3e,#121212)}
+.podium .blk span{font-size:24px;line-height:1}
+.podium .blk b{font:800 26px var(--head);line-height:1.1;margin-top:4px}
+.podium .blk small{font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.08em}
+.podium .p1 .blk{height:150px;background:linear-gradient(180deg,#ff4a52,#b8141d)}
+.podium .p2 .blk{height:115px}
+.podium .p3 .blk{height:92px}
+.podium .pempty{width:150px}
+.lb{display:flex;flex-direction:column}
+.lbr{display:flex;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:10px}
+.lbr:last-child{border-bottom:0}
+.lbr .who{flex:1;min-width:0}
+.lbr .who b{display:block}
+.lbr .who b em{font-style:normal;font-size:11px;background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+.lbr .who small{color:var(--muted)}
+.lbr .bar{height:6px;margin-top:6px}
+.lbr .bar i{background:linear-gradient(90deg,var(--red),#ff7a54)}
+.lbr.me{background:#fff4f3;border-bottom-color:transparent}
+.medal.m1{background:linear-gradient(140deg,var(--gold2),var(--gold))}.medal.m2{background:linear-gradient(140deg,#eef0f3,var(--silver))}.medal.m3{background:linear-gradient(140deg,#f3c49b,var(--bronze))}
+.hof{display:flex;flex-direction:column;gap:4px;background:#121212;color:#fff;border-color:#121212}
+.hof small{color:var(--gold2);text-transform:uppercase;letter-spacing:.06em;font-weight:700;font-size:11px}
+.hof div{display:flex;align-items:center;gap:10px;font:700 20px var(--head)}
+.hof div span{font-size:26px}
+.hof em{font-style:normal;color:#bdbdbd}
+.earn{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.earn div{display:flex;align-items:center;gap:12px;background:#faf9f6;border-radius:12px;padding:10px 12px}
+.earn .ei{width:34px;height:34px;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.earn b{flex:1;font-weight:600}
+.earn em{font-style:normal;font:800 16px var(--head);color:var(--red)}
+.past{padding:10px 0;border-bottom:1px solid var(--line)}.past:last-child{border:0}
+.past b{display:block}.past small{color:var(--muted)}
+.past div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.past div span{background:#faf9f6;border-radius:20px;padding:3px 10px;font-size:12.5px}
+
+@media (max-width:860px){
+  /* bottom menu: floating rounded bar */
+  .side{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));padding:6px;border-radius:22px;background:rgba(18,18,18,.96);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .nav a{flex:1 0 58px;min-width:58px;padding:4px 2px;color:#9d9d9d;font-weight:600;font-size:10.5px}
+  .nav a .ic{font-size:18px;padding:4px 14px;border-radius:12px;transition:.15s}
+  .nav a.on{color:#fff}
+  .nav a.on .ic{background:var(--red);box-shadow:0 4px 12px rgba(228,32,42,.45)}
+  .nav a .badge{top:-2px;right:calc(50% - 24px);background:var(--gold);color:#121212}
+  .main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+
+  .intro{margin-top:0}
+  .drange{flex:1 1 100%;justify-content:space-between}
+  .drange .in{flex:1;min-width:0}
+  .champ-banner{flex-wrap:wrap;padding:14px;gap:12px}
+  .cb-trophy{width:48px;height:48px;font-size:24px;border-radius:14px}
+  .cb-name{font-size:19px}
+  .cb-prize{max-width:none;width:100%;text-align:left;display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+  .cb-go{display:none}
+  .prize-card{padding:18px 16px;border-radius:18px}
+  .prize-card h2{font-size:24px}
+  .pc-rewards{grid-template-columns:1fr}
+  .pc-r{flex-direction:row;align-items:center;gap:12px}
+  .pc-r small{margin:0}
+  .pc-r b{margin-left:auto;text-align:right}
+  .seg{display:flex;width:100%}.seg button{flex:1;padding:8px 6px}
+  .champ-grid{grid-template-columns:minmax(0,1fr)}
+  .podium{gap:8px}
+  .podium>div,.podium .pempty{width:31%}
+  .podium .pav{width:46px;height:46px;font-size:15px}.podium .p1 .pav{width:56px;height:56px;font-size:18px}
+  .podium .nm{font-size:12.5px;overflow-wrap:anywhere}
+  .podium .p1 .blk{height:120px}.podium .p2 .blk{height:94px}.podium .p3 .blk{height:76px}
+  .podium .blk b{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){.cb-trophy,.podium .crown{animation:none}}
+@media (max-width:860px){
+  .drange{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding:6px 10px;gap:6px}
+  .drange label{flex-direction:column;align-items:stretch;gap:2px;font-size:10.5px;min-width:0}
+  .drange .in{width:100%;padding:4px 0;font-size:15px}
+  .drange>span{align-self:end;padding-bottom:6px}
+  .seg button{white-space:nowrap;font-size:13px;padding:8px 4px}
+}
 </style></head><body><div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>/* =====================================================================
@@ -635,11 +785,16 @@ body.noscroll{overflow:hidden}
   // ctx: { db, user, now, hash(pw), verify(pw, hash) }
   const actions = {
     bootstrap({ db, user, now, otpRequired }) {
+      const tdy = todayIST(now), wk = weekRange(tdy), lastWk = weekRange(addDays(wk.from, -1));
+      const pz = db.prize && db.prize.active ? db.prize : null;
+      const board = leaderboard(db, pz ? pz.from : wk.from, pz ? pz.to : wk.to, tdy).map((p) => ({ id: p.id, name: p.name, role: p.role, points: p.points }));
+      const lastTop = leaderboard(db, lastWk.from, lastWk.to, tdy).filter((p) => p.points > 0)[0];
+      const champ = { board: board.slice(0, 10), mine: board.findIndex((p) => p.id === user.id), myPts: (board.find((p) => p.id === user.id) || {}).points || 0, prize: pz, lastWeek: lastTop ? { name: lastTop.name, points: lastTop.points } : null, past: (db.pastPrizes || []).slice(0, 5) };
       const today = todayIST(now);
       const users = db.users.map((u) => ({ id: u.id, name: u.name, role: u.role, active: u.active }));
       const notices = db.notices.filter((n) => !n.roles.length || n.roles.includes(user.role) || isBoss(user))
         .map((n) => Object.assign({}, n, { read: (n.readBy || []).includes(user.id), readBy: isBoss(user) ? (n.readBy || []).length : undefined }));
-      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, sampleLoaded: user.role === 'admin' ? (db.sampleLoaded || '') : undefined, samplePassword: user.role === 'admin' ? SAMPLE_PASSWORD : undefined, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
+      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, champ, sampleLoaded: user.role === 'admin' ? (db.sampleLoaded || '') : undefined, samplePassword: user.role === 'admin' ? SAMPLE_PASSWORD : undefined, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
     },
 
     changePassword({ db, user, hash, verify, checkOtp, otpRequired }, b) {
@@ -816,6 +971,34 @@ body.noscroll{overflow:hidden}
       const today = todayIST(now), w = weekRange(today);
       return leaderboard(db, normDate(b && b.from) || w.from, normDate(b && b.to) || w.to, today);
     },
+
+    /* ---------- Seamedu prizes: the admin announces a prize for the top performers ---------- */
+    announcePrize({ db, user, now }, b) {
+      require(user.role === 'admin', 'Only the Super Admin can announce a prize.');
+      const title = str(b.title, 80); if (!title) fail('Give the prize contest a title, e.g. "Diwali Admission Drive".');
+      const today = todayIST(now), w = weekRange(today);
+      const from = normDate(b.from) || w.from, to = normDate(b.to) || w.to;
+      if (to < from) fail('The end date must be after the start date.');
+      const rewards = (Array.isArray(b.rewards) ? b.rewards : []).slice(0, 3).map((x) => str(x, 80));
+      if (!rewards[0]) fail('Write the prize for the winner (1st place).');
+      db.prize = { id: uid(), title, from, to, rewards, note: str(b.note, 300), by: user.name, at: nowISO(now), active: true };
+      const lines = rewards.map((r, i) => r ? `${['🥇 1st', '🥈 2nd', '🥉 3rd'][i]}: ${r}` : '').filter(Boolean).join(' · ');
+      const n = actions.pushNotice({ db, user, now }, { title: `🎁 Prize announced: ${title}`, body: `${lines}. Contest runs ${niceDate(from)} to ${niceDate(to)}.${db.prize.note ? ' ' + db.prize.note : ''} Top points win — see Champions.`, roles: ['telecaller', 'counsellor', 'manager'], priority: 'urgent' });
+      db.prize.noticeId = n.id;
+      log(db, user, 'Prize announced', `${title} (${from} – ${to})`);
+      return db.prize;
+    },
+    endPrize({ db, user, now }) {
+      require(user.role === 'admin', 'Only the Super Admin can end a prize.');
+      if (!db.prize) fail('No prize is running.');
+      const today = todayIST(now);
+      const lb = leaderboard(db, db.prize.from, db.prize.to, today).filter((p) => p.points > 0).slice(0, 3);
+      db.prize.active = false; db.prize.endedAt = nowISO(now); db.prize.winners = lb.map((p) => ({ name: p.name, role: p.role, points: p.points }));
+      db.pastPrizes = [db.prize].concat(db.pastPrizes || []).slice(0, 20);
+      log(db, user, 'Prize ended', `${db.prize.title}: ${lb.map((p) => p.name).join(', ') || 'no winners'}`);
+      const ended = db.prize; db.prize = null;
+      return ended;
+    },
   };
 
   /* ---------- Seamedu sample data (same as the demo) ----------
@@ -908,6 +1091,7 @@ body.noscroll{overflow:hidden}
     u.lastLogin = nowISO(t); log(db, u, 'Logged in', u.username);
     return u;
   }
+  function niceDate(d) { const [y, m, dd] = String(d).split('-'); return `${+dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1]} ${y}`; }
   function maskEmail(e) { const [a, d] = String(e).split('@'); return a.slice(0, 3) + '•••@' + d; }
 
   return { ROLES, FINAL_STATUSES, SEAMEDU_OWNER_EMAIL, SAMPLE_PASSWORD, loadSample, removeSample, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, cleanSource, checkPassword, maskEmail, publicUser, uid, AppError };
@@ -1151,9 +1335,32 @@ body.noscroll{overflow:hidden}
   async function refresh() { S.data = await api('bootstrap'); render(); }
 
   /* ---------------- HOME ---------------- */
+  // Champion highlight: leader of the week (or of the prize contest) + your own rank
+  const MEDAL = ['🥇', '🥈', '🥉'];
+  function champBanner() {
+    const c = D().champ; if (!c) return '';
+    const top = c.board.filter((p) => p.points > 0), lead = top[0];
+    const pz = c.prize, mine = c.mine, my = mine >= 0 ? mine + 1 : 0;
+    if (!lead && !pz) return '';
+    const days = pz ? Math.max(0, Core.diffDays(D().today, pz.to)) : 0;
+    let you = '';
+    if (my && (me().role === 'telecaller' || me().role === 'counsellor')) {
+      you = my === 1 ? '<b>You are #1 — defend the crown! 👑</b>' : `You are <b>#${my}</b> with ${c.myPts} pts${top[my - 2] ? ` · <b>${top[my - 2].points - c.myPts + 1} pts</b> to pass ${esc(top[my - 2].name.split(' ')[0])}` : ''}`;
+    }
+    return `<div class="champ-banner" data-act="nav" data-v="champs" role="button" tabindex="0">
+      <div class="cb-trophy">🏆</div>
+      <div class="cb-main">
+        <small>${pz ? `🎁 ${esc(pz.title)} · ${days ? days + ' day' + (days === 1 ? '' : 's') + ' left' : 'last day'}` : 'Champion of the week'}</small>
+        <div class="cb-name">${lead ? `${esc(lead.name)} <span>${lead.points} pts</span>` : 'Be the first to score!'}</div>
+        <div class="cb-podium">${top.slice(0, 3).map((p, i) => `<span>${MEDAL[i]} ${esc(p.name.split(' ')[0])} · ${p.points}</span>`).join('')}</div>
+        ${you ? `<div class="cb-you">${you}</div>` : ''}
+      </div>
+      ${pz ? `<div class="cb-prize"><small>Winner gets</small><b>${esc(pz.rewards[0])}</b></div>` : ''}
+      <span class="cb-go">›</span></div>`;
+  }
   function noticeStrip() {
     const n = D().notices.find((x) => !x.read);
-    return n ? `<div class="notice-bar"><span style="font-size:20px">📣</span><div style="flex:1"><b>${esc(n.title)}</b><div>${esc(n.body).slice(0, 180)}</div><small class="muted">From ${esc(n.by)} · ${fmtDT(n.at)}</small></div><button class="btn btn-ghost btn-sm" data-act="read" data-id="${n.id}">Got it ✓</button></div>` : '';
+    return n ? `<div class="notice-bar"><span style="font-size:20px">📣</span><div style="flex:1"><b>${esc(n.title)}</b><div>${esc(n.body.length > 170 ? n.body.slice(0, 170).replace(/\s+\S*$/, '') + '…' : n.body)}</div><small class="muted">From ${esc(n.by)} · ${fmtDT(n.at)}</small></div><button class="btn btn-ghost btn-sm" data-act="read" data-id="${n.id}">Got it ✓</button></div>` : '';
   }
   function viewHome() {
     const r = me().role, L = leads(), t = D().settings.targets, today = D().today;
@@ -1165,7 +1372,7 @@ body.noscroll{overflow:hidden}
       const callback = L.filter((l) => !l.counsellorId && ['Ringing / No Answer', 'Busy / Callback', 'Follow-up Scheduled'].includes(l.callStatus));
       body = `<div class="hero"><div><h2>${greet()}, ${first}!</h2><p>Your mission today: ${t.dailyCalls} calls · ${t.dailyConnected} connected · ${t.dailyHot} hot leads.</p></div>
           <div class="actions"><button class="btn btn-red" data-act="new">＋ Log a call</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button></div></div>
-        ${noticeStrip()}
+        ${noticeStrip()}${champBanner()}
         <div class="grid g2">
           <div class="card"><h3>🎯 Today's mission</h3><div class="ring-wrap">
             ${ring(td.length, t.dailyCalls, 'Calls logged')}${ring(td.filter((l) => l.callStatus === 'Connected').length, t.dailyConnected, 'Connected', 'var(--ink)')}${ring(td.filter((l) => l.temp === 'Hot').length, t.dailyHot, 'Hot leads', 'var(--warn)')}</div></div>
@@ -1182,7 +1389,7 @@ body.noscroll{overflow:hidden}
       const doneToday = L.reduce((s, l) => s + l.fu.filter((f) => f.act === today).length, 0);
       body = `<div class="hero"><div><h2>${greet()}, ${first}!</h2><p>${td.length} follow-ups due today${od.length ? ` · <b style="color:#fff">${od.length} overdue</b> — clear these first` : ' · nothing overdue 🎉'}</p></div>
           <div class="actions"><button class="btn btn-red" data-act="nav" data-v="follow">Open my follow-ups →</button></div></div>
-        ${noticeStrip()}
+        ${noticeStrip()}${champBanner()}
         <div class="grid g4" style="margin-bottom:16px">
           ${kpi('Leads with me', L.length, `${open.length} still open`, true)}
           ${kpi('Follow-ups done today', doneToday, 'keep the streak going')}
@@ -1196,7 +1403,7 @@ body.noscroll{overflow:hidden}
     } else {
       body = `<div class="hero"><div><h2>${greet()}, ${first}!</h2><p>Here is the whole admission team at a glance — calls, hand-overs, follow-ups and TAT.</p></div>
           <div class="actions"><button class="btn btn-red" data-act="push">📣 Push a notice</button><button class="btn btn-ghost" data-act="nav" data-v="team">＋ Create account</button></div></div>
-        ${noticeStrip()}<div id="bossHome"><div class="card empty">Loading team view…</div></div>`;
+        ${noticeStrip()}${champBanner()}<div id="bossHome"><div class="card empty">Loading team view…</div></div>`;
     }
     return setTop('Home') + body;
   }
@@ -1264,10 +1471,24 @@ body.noscroll{overflow:hidden}
       if (f.who && l.telecallerId !== f.who && l.counsellorId !== f.who) return false;
       if (f.stage === 'unassigned' && l.counsellorId) return false;
       if (f.stage === 'tc-overdue' && !(l.tcSla === 'OVERDUE' && (l.temp === 'Hot' || l.temp === 'Warm'))) return false;
-      if (f.range === 'today' && l.date !== today) return false;
-      if (f.range === 'week' && !(l.date >= w.from && l.date <= w.to)) return false;
+      const rg = rangeOf(f);
+      if (rg && !(l.date >= rg[0] && l.date <= rg[1])) return false;
       return true;
     }).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
+  }
+  // Date range for the leads filter: presets or a custom From–To
+  function rangeOf(f) {
+    const t = D().today, w = Core.weekRange(t), lw = Core.weekRange(Core.addDays(w.from, -1));
+    switch (f.range) {
+      case 'today': return [t, t];
+      case 'yesterday': { const y = Core.addDays(t, -1); return [y, y]; }
+      case 'week': return [w.from, w.to];
+      case 'lastweek': return [lw.from, lw.to];
+      case 'month': return [t.slice(0, 8) + '01', t];
+      case 'last30': return [Core.addDays(t, -29), t];
+      case 'custom': return [f.from || '0000-01-01', f.to || '9999-12-31'];
+      default: return null;
+    }
   }
   function viewLeads() {
     const S2 = D().settings, r = me().role, list = filtered();
@@ -1278,14 +1499,15 @@ body.noscroll{overflow:hidden}
       `${canAdd ? '<button class="btn btn-red" data-act="new">＋ New lead</button><button class="btn btn-ghost" data-act="import">⬆ Upload Excel</button>' : ''}${isBoss() ? '<button class="btn btn-ghost" data-act="uploads">🗂 Upload history</button>' : ''}<button class="btn btn-ghost" data-act="export">⬇ Excel</button>`) +
       `<div class="filters">
         <input class="in search" placeholder="🔍 Search name, number, ID, person, source…" data-f="q" value="${esc(S.f.q)}">
-        <select class="in" data-f="range"><option value="all" ${S.f.range === 'all' ? 'selected' : ''}>All dates</option><option value="today" ${S.f.range === 'today' ? 'selected' : ''}>Today</option><option value="week" ${S.f.range === 'week' ? 'selected' : ''}>This week</option></select>
+        <select class="in" data-f="range" aria-label="Date range">${[['all', 'All dates'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['lastweek', 'Last week'], ['month', 'This month'], ['last30', 'Last 30 days'], ['custom', '📅 Pick dates…']].map(([v, t]) => `<option value="${v}" ${S.f.range === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${S.f.range === 'custom' ? `<div class="drange"><label>From<input class="in" type="date" data-f="from" value="${esc(S.f.from || '')}" max="${D().today}"></label><span>→</span><label>To<input class="in" type="date" data-f="to" value="${esc(S.f.to || '')}" max="${D().today}"></label></div>` : ''}
         <select class="in" data-f="temp">${opt(S2.temps, S.f.temp, 'All temperatures')}</select>
         <select class="in" data-f="call">${opt(S2.callStatuses, S.f.call, 'All call status')}</select>
         <select class="in" data-f="tat">${opt(['ON TIME', 'PENDING', 'LATE', 'OVERDUE'], S.f.tat, 'All TAT status')}</select>
         ${isBoss() ? `<select class="in" data-f="who"><option value="">Everyone</option>${people.map((u) => `<option value="${u.id}" ${S.f.who === u.id ? 'selected' : ''}>${esc(u.name)} (${u.role === 'telecaller' ? 'TC' : 'C'})</option>`).join('')}</select>` : ''}
-        ${Object.values(S.f).some((v) => v && v !== 'all') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
+        ${Object.entries(S.f).some(([k, v]) => v && v !== 'all' && k !== 'fq') ? '<button class="btn btn-ghost btn-sm" data-act="clear-f">✕ Clear</button>' : ''}
       </div>
-      <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}</div>
+      <div class="muted" style="margin-bottom:8px">${list.length} lead${list.length === 1 ? '' : 's'}${rangeOf(S.f) && S.f.range !== 'all' ? ` · ${rangeOf(S.f)[0].startsWith('0000') ? 'from the start' : fmt(rangeOf(S.f)[0])} – ${rangeOf(S.f)[1].startsWith('9999') ? 'today' : fmt(rangeOf(S.f)[1])}` : ''}</div>
       <div class="tbl-wrap"><table class="tbl cards leads"><thead><tr><th>ID</th><th>Date</th><th>Student</th><th>Contact</th><th>Telecaller</th><th>Call status</th><th>Temp.</th><th>Interest</th><th>Source</th><th>Counsellor</th><th>Next follow-up</th><th>TC SLA</th><th>TAT</th><th>Lead status</th></tr></thead><tbody>
       ${list.slice(0, 500).map((l) => `<tr class="click" data-act="open" data-id="${l.id}"><td><b>${esc(l.id)}</b></td><td>${fmt(l.date)}</td><td>${esc(l.studentName || '—')}</td><td>${esc(l.phone)} ${callBtns(l.phone)}</td><td>${esc(uname(l.telecallerId))}</td><td>${esc(l.callStatus || '—')}</td><td>${tempPill(l.temp)}</td><td>${esc(l.area || '—')}</td><td>${l.source ? `<span class="pill">${esc(l.source)}</span>` : '—'}</td>
         <td>${l.counsellorId ? esc(uname(l.counsellorId)) : '<span class="pill pending">Not assigned</span>'}</td>
@@ -1364,7 +1586,8 @@ body.noscroll{overflow:hidden}
 
   /* ---------------- FOLLOW-UPS (kanban) ---------------- */
   function viewFollow() {
-    const L = leads().filter((l) => l.nextDue);
+    const fq = (S.f.fq || '').trim().toLowerCase();
+    const L = leads().filter((l) => l.nextDue && (!fq || `${l.id} ${l.studentName} ${l.phone} ${uname(l.counsellorId)} ${uname(l.telecallerId)} ${l.area} ${l.source || ''}`.toLowerCase().includes(fq)));
     const col = (title, st, pillCls) => {
       const arr = L.filter((l) => l.nextDue.state === st).sort((a, b) => a.nextDue.tgt.localeCompare(b.nextDue.tgt));
       return `<div class="card col"><h3>${title}<span class="pill ${pillCls}">${arr.length}</span></h3>${arr.map((l) => `<div class="fcard ${st}" data-act="open" data-id="${l.id}">
@@ -1372,7 +1595,8 @@ body.noscroll{overflow:hidden}
         <div class="meta">${esc(l.id)} · FU${l.next + 1} target ${fmt(l.nextDue.tgt)}${isBoss() ? ' · ' + esc(uname(l.counsellorId)) : ''}${l.area ? ' · ' + esc(l.area) : ''}</div>
         <div class="acts">${callBtns(l.phone)}${(me().role === 'counsellor' || isBoss()) ? `<button class="btn btn-dark btn-sm" data-act="quick-fu" data-id="${l.id}" data-stop>✓ Mark FU${l.next + 1} done</button>` : ''}</div></div>`).join('') || '<div class="empty">Nothing here 🎉</div>'}</div>`;
     };
-    return setTop('Follow-ups') + `<p class="muted" style="margin-top:-12px">Each handed-over lead gets 3 follow-ups: +${D().settings.followups.join(', +')} days after it reaches the counsellor. TAT deadline = +${D().settings.targets.counsellorTat} days.</p>
+    return setTop('Follow-ups') + `<div class="intro"><span>🗓️</span><p>Every handed-over lead gets <b>3 follow-ups</b>: day +${D().settings.followups.join(', +')} after it reaches the counsellor. TAT deadline is day +${D().settings.targets.counsellorTat}.</p></div>
+      <div class="filters fsearch"><input class="in search" type="search" placeholder="🔍 Search student, number, ID, counsellor or telecaller…" data-f="fq" value="${esc(S.f.fq || '')}">${fq ? `<span class="muted">${L.length} match${L.length === 1 ? '' : 'es'}</span><button class="btn btn-ghost btn-sm" data-act="clear-fq">✕ Clear</button>` : ''}</div>
       <div class="kanban">${col('🚨 Overdue', 'overdue', 'late')}${col('📅 Due today', 'today', 'dark')}${col('🗓️ Coming up', 'upcoming', 'ok')}</div>`;
   }
   async function quickFu(id) {
@@ -1407,17 +1631,65 @@ body.noscroll{overflow:hidden}
   }
 
   /* ---------------- CHAMPIONS ---------------- */
+  function champRange() {
+    const t = D().today, w = Core.weekRange(t), lw = Core.weekRange(Core.addDays(w.from, -1)), pz = D().champ && D().champ.prize;
+    if (!S.cp) S.cp = pz ? 'prize' : 'week';
+    if (S.cp === 'prize' && !pz) S.cp = 'week';
+    return { prize: pz ? [pz.from, pz.to] : null, week: [w.from, w.to], last: [lw.from, lw.to], month: [t.slice(0, 8) + '01', t] }[S.cp];
+  }
   function viewChamps() {
-    return setTop('Champions of the week') + `<div class="grid g2"><div class="card"><div id="podium"></div><div id="lbList" class="empty">Loading…</div></div>
-      <div class="card"><h3>How to earn points</h3><div class="list">
-        ${[['📞', 'Connected call', 2], ['🔥', 'Hot lead found', 5], ['🤝', 'Lead handed to counsellor', 3], ['✅', 'Follow-up done on time', 4], ['🎓', 'Admission confirmed', 25]].map(([i, t, p]) => `<div class="row" style="cursor:default"><span style="font-size:20px">${i}</span><div class="who"><b>${t}</b></div><span class="pts">+${p}</span></div>`).join('')}
-      </div><p class="muted">Points reset every Monday. Top 3 are shown on everyone's dashboard — a little friendly competition 😉</p></div></div>`;
+    const c = D().champ || {}, pz = c.prize, admin = me().role === 'admin';
+    const days = pz ? Math.max(0, Core.diffDays(D().today, pz.to)) : 0;
+    const prizeCard = pz ? `<div class="prize-card">
+        <div class="pc-glow"></div>
+        <div class="pc-head"><span class="pc-badge">🎁 Prize contest</span><span class="pc-days">${days ? `⏳ ${days} day${days === 1 ? '' : 's'} left` : '⏳ Last day!'}</span></div>
+        <h2>${esc(pz.title)}</h2>
+        <p class="pc-dates">${fmt(pz.from)} – ${fmt(pz.to)} · top points win</p>
+        <div class="pc-rewards">${pz.rewards.map((r, i) => r ? `<div class="pc-r r${i + 1}"><span>${MEDAL[i]}</span><small>${['1st place', '2nd place', '3rd place'][i]}</small><b>${esc(r)}</b></div>` : '').join('')}</div>
+        ${pz.note ? `<p class="pc-note">${esc(pz.note)}</p>` : ''}
+        ${admin ? `<div class="pc-admin"><button class="btn btn-ghost btn-sm" data-act="prize-new">✏️ Change prize</button><button class="btn btn-dark btn-sm" data-act="prize-end">🏁 End & declare winners</button></div>` : ''}
+      </div>` : admin ? `<div class="prize-empty"><div><b>🎁 Motivate the team with a prize</b><p>Announce a reward for the top 3. Everyone gets a notice and sees it on their dashboard.</p></div><button class="btn btn-red" data-act="prize-new">🎁 Announce a prize</button></div>` : '';
+    const periods = [pz ? ['prize', '🎁 Contest'] : null, ['week', 'This week'], ['last', 'Last week'], ['month', 'This month']].filter(Boolean);
+    const past = (c.past || []).filter((p) => p.winners && p.winners.length);
+    return setTop('Champions') + prizeCard + `
+      <div class="seg">${periods.map(([v, t]) => `<button class="${S.cp === v ? 'on' : ''}" data-act="champ-period" data-v="${v}">${t}</button>`).join('')}</div>
+      <div class="grid champ-grid">
+        <div class="card stage-card"><div id="podium"><div class="empty">Loading…</div></div><div id="lbList"></div></div>
+        <div class="side-col">
+          ${c.lastWeek ? `<div class="card hof"><small>Last week's champion</small><div><span>👑</span><b>${esc(c.lastWeek.name)}</b></div><em>${c.lastWeek.points} pts</em></div>` : ''}
+          <div class="card"><h3>⚡ How to earn points</h3><div class="earn">
+            ${[['📞', 'Connected call', 2], ['🔥', 'Hot lead found', 5], ['🤝', 'Handed to counsellor', 3], ['✅', 'Follow-up done on time', 4], ['🎓', 'Admission confirmed', 25]].map(([i, t, p]) => `<div><span class="ei">${i}</span><b>${t}</b><em>+${p}</em></div>`).join('')}
+          </div><p class="muted small">Points count automatically from the work logged in the hub. Weekly points restart every Monday.</p></div>
+          ${past.length ? `<div class="card"><h3>🏅 Past prize winners</h3>${past.map((p) => `<div class="past"><b>${esc(p.title)}</b><small>${fmt(p.from)} – ${fmt(p.to)}</small><div>${p.winners.map((w, i) => `<span>${MEDAL[i]} ${esc(w.name)}</span>`).join('')}</div></div>`).join('')}</div>` : ''}
+        </div>
+      </div>`;
   }
   async function loadChamps() {
-    let lb; try { lb = await api('leaderboard', {}); } catch (e) { return; }
-    const top = lb.slice(0, 3), order = [top[1], top[0], top[2]];
-    document.getElementById('podium').innerHTML = top.length ? `<div class="podium">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}"><div class="avatar" style="margin:0 auto;${[2, 1, 3][i] === 1 ? 'background:var(--red)' : 'background:var(--ink)'}">${esc(initials(p.name))}</div><div class="nm">${esc(p.name)}</div><div class="blk">${p.points}</div></div>` : '<div></div>').join('')}</div>` : '';
-    const el = document.getElementById('lbList'); el.className = ''; el.innerHTML = lbRows(lb);
+    const rg = champRange(); let lb;
+    try { lb = await api('leaderboard', { from: rg[0], to: rg[1] }); } catch (e) { return; }
+    const pod = document.getElementById('podium'); if (!pod) return;
+    const top = lb.filter((p) => p.points > 0).slice(0, 3), order = [top[1], top[0], top[2]], max = Math.max(1, (lb[0] || {}).points || 1);
+    pod.innerHTML = top.length ? `<div class="podium">${order.map((p, i) => { const rank = [2, 1, 3][i]; return p ? `<div class="p${rank}">${rank === 1 ? '<div class="crown">👑</div>' : ''}<div class="pav">${esc(initials(p.name))}</div><div class="nm">${esc(p.name)}</div><small class="rl">${esc(D().roles[p.role].label)}</small><div class="blk"><span>${MEDAL[rank - 1]}</span><b>${p.points}</b><small>pts</small></div></div>` : '<div class="pempty"></div>'; }).join('')}</div>` : '<div class="empty"><span class="big">🏁</span>No points yet in this period — the race is open!</div>';
+    const el = document.getElementById('lbList');
+    el.innerHTML = `<div class="lb">${lb.map((p, i) => `<div class="lbr ${p.id === me().id ? 'me' : ''}"><span class="medal ${i < 3 && p.points ? 'm' + (i + 1) : ''}">${i + 1}</span><div class="who"><b>${esc(p.name)}${p.id === me().id ? ' <em>you</em>' : ''}</b><small>${esc(D().roles[p.role].label)}</small><div class="bar"><i style="width:${Math.round(p.points / max * 100)}%"></i></div></div><span class="pts">${p.points}</span></div>`).join('') || '<div class="empty">No telecallers or counsellors yet.</div>'}</div>`;
+  }
+  function prizeModal() {
+    const pz = (D().champ && D().champ.prize) || {}, w = Core.weekRange(D().today);
+    modal(`<h2>🎁 ${pz.title ? 'Change the prize' : 'Announce a prize'}</h2><p class="muted">The top 3 by points in these dates win. Everyone gets an urgent notice, and the prize shows on every dashboard.</p>
+      <form id="prizeForm">
+        <label class="f"><span>Contest title</span><input class="in" name="title" maxlength="80" required value="${esc(pz.title || '')}" placeholder="e.g. November Admission Drive"></label>
+        <div class="two"><label class="f"><span>From</span><input class="in" type="date" name="from" value="${esc(pz.from || w.from)}"></label><label class="f"><span>To</span><input class="in" type="date" name="to" value="${esc(pz.to || w.to)}"></label></div>
+        <label class="f"><span>🥇 Prize for 1st place *</span><input class="in" name="r0" maxlength="80" required value="${esc((pz.rewards || [])[0] || '')}" placeholder="e.g. Amazon voucher ₹2,000"></label>
+        <label class="f"><span>🥈 Prize for 2nd place</span><input class="in" name="r1" maxlength="80" value="${esc((pz.rewards || [])[1] || '')}" placeholder="e.g. ₹1,000 voucher"></label>
+        <label class="f"><span>🥉 Prize for 3rd place</span><input class="in" name="r2" maxlength="80" value="${esc((pz.rewards || [])[2] || '')}" placeholder="e.g. Movie tickets for two"></label>
+        <label class="f"><span>Message to the team (optional)</span><textarea class="in" name="note" maxlength="300" placeholder="e.g. Winners get their prize at the Monday meeting. Go team!">${esc(pz.note || '')}</textarea></label>
+        <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn btn-ghost" data-act="close">Cancel</button><button class="btn btn-red">🎉 Announce to everyone</button></div>
+      </form>`);
+    document.getElementById('prizeForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = new FormData(e.target);
+      try { await api('announcePrize', { title: f.get('title'), from: f.get('from'), to: f.get('to'), rewards: [f.get('r0'), f.get('r1'), f.get('r2')], note: f.get('note') }); closeOverlay(); S.cp = 'prize'; toast('Prize announced 🎉 Everyone has been notified'); await refresh(); }
+      catch (x) { toast(x.message, true); }
+    });
   }
 
   /* ---------------- NOTICES ---------------- */
@@ -1677,13 +1949,17 @@ body.noscroll{overflow:hidden}
       case 'save-lead': saveLead(id); break;
       case 'del-lead': if (confirmInline(el, 'Click again to delete')) { try { await api('deleteLead', { id }); closeOverlay(); toast('Lead deleted'); await refresh(); } catch (x) { toast(x.message, true); } } break;
       case 'quick-fu': quickFu(id); break;
-      case 'clear-f': S.f = { q: '', temp: '', call: '', tat: '', who: '', range: 'all', stage: '' }; renderView(); break;
+      case 'clear-f': S.f = { q: '', temp: '', call: '', tat: '', who: '', range: 'all', stage: '', from: '', to: '', fq: S.f.fq || '' }; renderView(); break;
       case 'filter-tat': S.f = Object.assign({}, S.f, { tat: el.dataset.v, stage: '' }); S.view = 'leads'; render(); break;
       case 'filter-tc': S.f = Object.assign({}, S.f, { tat: '', stage: 'tc-overdue' }); S.view = 'leads'; render(); break;
       case 'export': exportLeads(); break;
       case 'export-perf': exportPerf(); break;
       case 'import': importModal(); break;
       case 'do-import': doImport(); break;
+      case 'clear-fq': S.f.fq = ''; renderView(); break;
+      case 'prize-new': prizeModal(); break;
+      case 'prize-end': if (confirmInline(el, 'Click again to end & declare winners')) { try { const r2 = await api('endPrize'); toast(`Prize ended — winners: ${(r2.winners || []).map((w) => w.name).join(', ') || 'none'}`); await refresh(); } catch (x) { toast(x.message, true); } } break;
+      case 'champ-period': S.cp = el.dataset.v; renderView(); break;
       case 'uploads': uploadsModal(); break;
       case 'owner-reset': e.preventDefault(); ownerResetModal(); break;
       case 'owner-send': { const f = document.getElementById('orForm'); if (!f.username.value.trim()) { toast('Enter the main admin username', true); break; } try { const r2 = await api('owner-reset/request', { username: f.username.value }); toast(r2.message || 'OTP sent'); } catch (x) { toast(x.message, true); } break; }
@@ -1712,11 +1988,11 @@ body.noscroll{overflow:hidden}
   let qTimer;
   document.addEventListener('input', (e) => {
     const el = e.target;
-    if (el.dataset.f === 'q') { S.f.q = el.value; clearTimeout(qTimer); qTimer = setTimeout(() => { renderView(); const s = document.querySelector('[data-f=q]'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250); }
+    if (el.dataset.f === 'q' || el.dataset.f === 'fq') { const k = el.dataset.f; S.f[k] = el.value; clearTimeout(qTimer); qTimer = setTimeout(() => { renderView(); const s2 = document.querySelector(`[data-f=${k}]`); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 250); }
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.dataset.f && el.dataset.f !== 'q') { S.f[el.dataset.f] = el.value; renderView(); }
+    if (el.dataset.f && el.dataset.f !== 'q' && el.dataset.f !== 'fq') { S.f[el.dataset.f] = el.value; renderView(); }
     if (el.dataset.p) { S.perf[el.dataset.p] = el.value; loadPerf(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlay(); });
