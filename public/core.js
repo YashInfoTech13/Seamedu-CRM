@@ -19,6 +19,7 @@
   };
 
   const FINAL_STATUSES = ['Admission Confirmed', 'Not Interested', 'Joined Other College'];
+  const SAMPLE_PASSWORD = 'Sample@1234'; // all sample accounts (telecallers, counsellors, manager)
 
   function defaults() {
     return {
@@ -285,7 +286,7 @@
       const users = db.users.map((u) => ({ id: u.id, name: u.name, role: u.role, active: u.active }));
       const notices = db.notices.filter((n) => !n.roles.length || n.roles.includes(user.role) || isBoss(user))
         .map((n) => Object.assign({}, n, { read: (n.readBy || []).includes(user.id), readBy: isBoss(user) ? (n.readBy || []).length : undefined }));
-      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
+      return { me: publicUser(user), today, settings: db.settings, users, leads: visibleLeads(db, user), notices, roles: ROLES, finals: FINAL_STATUSES, sampleLoaded: user.role === 'admin' ? (db.sampleLoaded || '') : undefined, samplePassword: user.role === 'admin' ? SAMPLE_PASSWORD : undefined, ownerEmailHint: maskEmail(SEAMEDU_OWNER_EMAIL), otpRequired: otpRequired !== false };
     },
 
     changePassword({ db, user, hash, verify, checkOtp, otpRequired }, b) {
@@ -443,6 +444,15 @@
     },
 
     audit({ db, user }) { require(user.role === 'admin'); return db.audit.slice(0, 300); },
+    loadSampleData({ db, user, hash, now }) {
+      require(user.role === 'admin', 'Only the Super Admin can load sample data.');
+      if (db.sampleLoaded) fail('Sample data is already loaded. Remove it first to load it again.');
+      return loadSample(db, { hash, password: SAMPLE_PASSWORD, now, by: user });
+    },
+    removeSampleData({ db, user }) {
+      require(user.role === 'admin', 'Only the Super Admin can remove sample data.');
+      return removeSample(db, user);
+    },
 
     report({ db, user, now }, b) {
       require(isBoss(user));
@@ -454,6 +464,72 @@
       return leaderboard(db, normDate(b && b.from) || w.from, normDate(b && b.to) || w.to, today);
     },
   };
+
+  /* ---------- Seamedu sample data (same as the demo) ----------
+     Every sample record has sample: true, so "Remove sample data" takes it all away again. */
+  const SAMPLE_TELECALLERS = ['Anjali Kadam', 'Mahesh Chorghe', 'Krushna Musmade', 'Guarav Nirgule', 'Moazzam Mushtaque', 'Pooja Joshi', 'Shreyas Jagtap', 'Soni Rane'];
+  function loadSample(db, { hash, password, now, by }) {
+    const today = todayIST(now), S = db.settings, pw = hash(password), made = [];
+    const mk = (username, name, role) => {
+      let u = db.users.find((x) => x.username === username);
+      if (!u) { u = { id: uid(), username, name, role, passHash: pw, active: true, mustChange: false, sample: true, createdBy: 'Seamedu sample data', createdAt: nowISO(now) }; db.users.push(u); made.push(u); }
+      return u;
+    };
+    const admin = db.users.find((u) => u.owner) || db.users.find((u) => u.role === 'admin');
+    const mgr = mk('yashinfotech', 'Yash InfoTech', 'manager');
+    const tcs = SAMPLE_TELECALLERS.map((n) => mk(n.split(' ')[0].toLowerCase(), n, 'telecaller'));
+    const cs = [mk('sangita', 'Sangita', 'counsellor'), mk('rohan', 'Rohan Patil', 'counsellor')];
+    const first = ['Aarav', 'Isha', 'Vivaan', 'Sneha', 'Aditya', 'Riya', 'Kabir', 'Tanvi', 'Arjun', 'Neha', 'Omkar', 'Pranali', 'Yash', 'Sakshi', 'Rahul', 'Mrunal', 'Siddhi', 'Harsh', 'Gauri', 'Nikhil'];
+    const last = ['Patil', 'Deshmukh', 'Shinde', 'Kulkarni', 'Pawar', 'Jadhav', 'More', 'Gaikwad', 'Bhosale', 'Joshi'];
+    let r = 7; const rnd = (n) => { r = (r * 9301 + 49297) % 233280; return Math.floor((r / 233280) * n); };
+    const ctxFor = (u, dayOffset) => ({ db, user: u, hash, now: Date.parse(addDays(today, dayOffset) + 'T06:00:00Z') });
+    const before = new Set(db.leads.map((l) => l.id));
+    // 1) The entry from the Seamedu sheets: L-1001 · Mahesh Chorghe · Hot · handed to Sangita on 23 Nov (FU 24 / 26 / 30 Nov)
+    try {
+      const l = actions.saveLead(ctxFor(tcs[1], Math.min(0, -diffDays('2026-11-23', today))), { date: '2026-11-23', studentName: 'Sample Student (from sheet)', phone: '9881884005', callStatus: 'Ringing / No Answer', area: S.areas[0], temp: 'Hot', source: 'SAMPLE', tcRemark: 'Sample entry from TeleCaller_Calling.xlsx' });
+      actions.saveLead(ctxFor(tcs[1], 0), { id: l.id, counsellorId: cs[0].id, assignedOn: '2026-11-23' });
+    } catch (e) { /* number already there */ }
+    // 2) 90 realistic sample calls over the last two weeks
+    for (let i = 0; i < 90; i++) {
+      const off = -rnd(13), tc = tcs[rnd(tcs.length)];
+      const call = S.callStatuses[[0, 0, 0, 1, 2, 2, 3, 4, 5][rnd(9)] % S.callStatuses.length];
+      const temp = call === 'Connected' || call === 'Follow-up Scheduled' ? S.temps[rnd(3) % S.temps.length] : call === 'Not Interested' ? 'Cold' : '';
+      const body = { date: addDays(today, off), studentName: `${first[rnd(20)]} ${last[rnd(10)]}`, phone: '9' + String(100000000 + rnd(899999999)).slice(0, 9), callStatus: call, area: S.areas[rnd(6) % S.areas.length], temp, source: 'SAMPLE' };
+      let lead;
+      try { lead = actions.saveLead(ctxFor(tc, off), body); } catch (e) { continue; }
+      if (temp === 'Hot' || (temp === 'Warm' && rnd(2))) {
+        const c = cs[rnd(2)], aOff = Math.min(0, off + rnd(3));
+        actions.saveLead(ctxFor(tc, aOff), { id: lead.id, counsellorId: c.id });
+        const age = -aOff, fu = [{}, {}, {}];
+        S.followups.forEach((d, k) => { const act = addDays(today, aOff + d + (rnd(4) === 0 ? 1 : 0)); if (age >= d && act <= today && rnd(10) < 7) fu[k] = { act, remark: ['Shared brochure', 'Parents interested', 'Asked fee details', 'Visit booked'][rnd(4)], meeting: k === 1 ? S.meetingStatuses[(1 + rnd(3)) % S.meetingStatuses.length] : '' }; });
+        const ok = fu.filter((f) => f.act && f.act <= today);
+        if (ok.length) actions.saveLead(ctxFor(c, 0), { id: lead.id, fu, leadStatus: ok.length === 3 ? ['Admission Confirmed', 'Application Filled', 'Not Interested'][rnd(3)] : ['Interested', 'Visit Planned', 'Open'][rnd(3)] });
+      }
+    }
+    db.leads.forEach((l) => { if (!before.has(l.id)) l.sample = true; });
+    const n1 = actions.pushNotice(ctxFor(admin || mgr, 0), { title: 'Welcome to the Seamedu Admission Calling Hub 🎉 (sample)', body: 'From today all calls and follow-ups are logged here — no more separate sheets. Telecallers: hand Hot leads to a counsellor the same day. Counsellors: clear Overdue first every morning.', roles: [], priority: 'normal' });
+    const n2 = actions.pushNotice(ctxFor(mgr, 0), { title: 'Open House this Saturday, 11 AM (sample)', body: 'Invite every Hot and Warm lead for a campus visit. Mark the meeting in Follow-up 2.', roles: ['telecaller', 'counsellor'], priority: 'normal' });
+    n1.sample = n2.sample = true;
+    db.uploads = db.uploads || [];
+    db.uploads.unshift({ id: uid(), at: nowISO(now), by: 'Mahesh Chorghe', byId: tcs[1].id, role: 'telecaller', source: 'SAMPLE', fileName: 'TeleCaller_Calling.xlsx', rows: 24, added: 22, skipped: 2, mailed: false, hasFile: false, sample: true });
+    db.sampleLoaded = nowISO(now);
+    log(db, by || null, 'Sample data loaded', `${made.length} sample accounts, ${db.leads.filter((l) => l.sample).length} sample leads`);
+    return { accounts: made.length, leads: db.leads.filter((l) => l.sample).length };
+  }
+  function removeSample(db, by) {
+    const ids = new Set(db.users.filter((u) => u.sample && !u.owner).map((u) => u.id));
+    const leads = db.leads.filter((l) => l.sample).length;
+    db.leads = db.leads.filter((l) => !l.sample);
+    // a real lead handed to a sample counsellor goes back to "not assigned"
+    db.leads.forEach((l) => { if (ids.has(l.counsellorId)) { l.counsellorId = ''; l.assignedOn = ''; l.completedOn = ''; } });
+    db.users = db.users.filter((u) => !ids.has(u.id) || db.leads.some((l) => l.telecallerId === u.id));
+    db.notices = db.notices.filter((n) => !n.sample);
+    db.uploads = (db.uploads || []).filter((u) => !u.sample);
+    if (db.sessions) Object.keys(db.sessions).forEach((k) => { if (ids.has(db.sessions[k].userId) && !db.users.some((u) => u.id === db.sessions[k].userId)) delete db.sessions[k]; });
+    db.sampleLoaded = '';
+    log(db, by || null, 'Sample data removed', `${ids.size} sample accounts, ${leads} sample leads`);
+    return { accounts: ids.size, leads };
+  }
 
   function run(name, ctx, body) {
     if (!Object.prototype.hasOwnProperty.call(actions, name)) fail('Unknown action.', 404);
@@ -481,5 +557,5 @@
   }
   function maskEmail(e) { const [a, d] = String(e).split('@'); return a.slice(0, 3) + '•••@' + d; }
 
-  return { ROLES, FINAL_STATUSES, SEAMEDU_OWNER_EMAIL, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, cleanSource, checkPassword, maskEmail, publicUser, uid, AppError };
+  return { ROLES, FINAL_STATUSES, SEAMEDU_OWNER_EMAIL, SAMPLE_PASSWORD, loadSample, removeSample, defaults, derive, report, leaderboard, run, login, todayIST, addDays, diffDays, weekRange, normDate, cleanPhone, cleanSource, checkPassword, maskEmail, publicUser, uid, AppError };
 });

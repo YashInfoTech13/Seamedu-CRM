@@ -49,6 +49,12 @@ if (db) {
   console.log(`\n  First run: Seamedu main admin created → username "${user}". Log in with ADMIN_PASSWORD${pass ? '' : ' (local default: Seamedu@Setup1)'}, then set a new password with the OTP sent to ${Core.maskEmail(OWNER_EMAIL)}.\n`);
 }
 db.sessions = db.sessions || {};
+// One-time sample data (same as the demo) when SEAMEDU_SAMPLE_DATA=on. Loaded only once; remove it from Settings.
+if (process.env.SEAMEDU_SAMPLE_DATA === 'on' && !db.sampleSeededOnce) {
+  const r = Core.loadSample(db, { hash: (p) => bcrypt.hashSync(p, 10), password: Core.SAMPLE_PASSWORD });
+  db.sampleSeededOnce = true;
+  console.log(`  [seamedu] Sample data loaded: ${r.accounts} accounts, ${r.leads} leads (password for sample accounts: ${Core.SAMPLE_PASSWORD})`);
+}
 const ownerU = db.users.find((u) => u.owner);
 if (!OTP_ON && ownerU && ownerU.mustChange) { ownerU.mustChange = false; console.log('  [seamedu] Email not set up yet: main admin can log in with ADMIN_PASSWORD and work without OTP. OTP turns on automatically once SMTP_PASS is added.'); }
 console.log(`  [seamedu] data stored in: ${store.where}${process.env.SEAMEDU_DB_KEY ? ' (encrypted)' : ''}`);

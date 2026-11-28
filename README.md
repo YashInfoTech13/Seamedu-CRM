@@ -57,6 +57,9 @@ Main Admin — Seamedu Admin (protected, OTP to yashinfotech13@gmail.com)
 
 Admins and managers see every upload in **All Leads → 🗂 Upload history**. The Super Admin can download the original file from there.
 
+## Sample data
+**Settings → 🧪 Sample data → Load sample data** adds the same team and about 90 sample leads as the demo (8 telecallers, 2 counsellors, 1 manager, follow-ups, notices), including the L-1001 entry from the Seamedu sheets. All sample logins use the password `Sample@1234`. Every sample lead has source `SAMPLE`. **Remove all sample data** takes it away again and keeps real work. On a server, `SEAMEDU_SAMPLE_DATA=on` loads it once automatically at start.
+
 ## Email setup (needed for OTP and upload emails)
 Use a Gmail account to send the mails:
 1. Turn on 2-Step Verification for that Gmail account.
@@ -105,6 +108,7 @@ Free plan notes: the Render server sleeps after 15 minutes without visits, and t
 | `SMTP_HOST` / `SMTP_PORT` | smtp.gmail.com / 465 | Mail server for OTP and upload emails |
 | `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | — | Gmail address + App Password that sends the mails |
 | `APP_URL` | — | Link to the hub, shown in emails |
+| `SEAMEDU_SAMPLE_DATA` | — | `on` = load the sample data once at start |
 | `SESSION_HOURS` / `SESSION_IDLE_MINUTES` | 10 / 120 | How long a login lasts / idle logout |
 
 ## Bringing in your existing sheets

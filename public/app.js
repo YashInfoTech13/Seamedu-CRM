@@ -548,6 +548,8 @@
         ${window.DemoAPI ? '' : '<a class="btn btn-ghost" href="/api/backup">⬇ Download full backup (JSON)</a>'}
         <button class="btn btn-ghost" data-act="pw">🔒 Change my password</button></div>
       <div class="card"><h3>📝 Drop-down lists <small class="muted">(one per line)</small></h3><div class="two">${ta('callStatuses', 'Call status')}${ta('temps', 'Lead temperature')}${ta('areas', 'Area of interest / course')}${ta('meetingStatuses', 'Meeting status (FU 2)')}</div>${ta('leadStatuses', 'Counsellor lead status')}</div></div>
+      <div class="card" style="margin-top:16px"><h3>🧪 Sample data <small class="muted">— try the hub with sample entries</small></h3>
+        ${D().sampleLoaded ? `<p>Sample data is loaded (marked <span class="pill">SAMPLE</span> as source). Sample logins: <b>yashinfotech</b> (manager), <b>mahesh</b>, <b>anjali</b>… (telecallers), <b>sangita</b>, <b>rohan</b> (counsellors) — password <code>${esc(D().samplePassword)}</code>.</p><button class="btn btn-ghost" data-act="sample-remove">🗑 Remove all sample data</button>` : `<p class="muted">Adds 8 telecallers, 2 counsellors, 1 manager and about 90 sample leads with follow-ups, like the demo. You can remove all of it with one click.</p><button class="btn btn-dark" data-act="sample-load">＋ Load sample data</button>`}</div>
       <div class="card" style="margin-top:16px"><h3>🛡️ Audit log <small class="muted">— who did what</small></h3><div id="audit" class="empty">Loading…</div></div>`;
   }
   async function loadAudit() {
@@ -724,6 +726,8 @@
       case 'toggle-user': { const u = S.allUsers.find((x) => x.id === id); try { await api('updateUser', { id, active: !u.active }); toast(u.active ? 'Account deactivated' : 'Account activated'); await refresh(); } catch (x) { toast(x.message, true); } break; }
       case 'copy': try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied ✓'); } catch (x) { toast('Select and copy the text manually'); } break;
       case 'save-settings': saveSettings(); break;
+      case 'sample-load': try { const r2 = await api('loadSampleData'); toast(`Sample data loaded: ${r2.leads} leads, ${r2.accounts} accounts ✓`); await refresh(); } catch (x) { toast(x.message, true); } break;
+      case 'sample-remove': if (confirmInline(el, 'Click again to remove')) { try { const r2 = await api('removeSampleData'); toast(`Removed ${r2.leads} sample leads and ${r2.accounts} sample accounts`); await refresh(); } catch (x) { toast(x.message, true); } } break;
     }
   });
   function confirmInline(el, msg) {
